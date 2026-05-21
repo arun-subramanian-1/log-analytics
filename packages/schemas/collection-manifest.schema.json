@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://portal.example/schemas/collection-manifest.json",
+  "title": "CollectionManifest",
+  "type": "object",
+  "required": ["request_id", "case_id", "tenant_id", "device_id", "items", "customer_message"],
+  "properties": {
+    "request_id": { "type": "string" },
+    "case_id": { "type": "string" },
+    "tenant_id": { "type": "string" },
+    "device_id": { "type": "string" },
+    "safe_to_auto_collect": { "type": "boolean", "default": true },
+    "customer_message": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/EvidenceItem" }
+    }
+  },
+  "$defs": {
+    "EvidenceItem": {
+      "type": "object",
+      "required": ["type", "reason"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["file", "log", "registry", "plist", "env", "state"]
+        },
+        "path_glob": { "type": "string" },
+        "channel": { "type": "string" },
+        "provider": { "type": "string" },
+        "registry_key": { "type": "string" },
+        "plist_key": { "type": "string" },
+        "env_var": { "type": "string" },
+        "hours": { "type": "integer", "minimum": 1 },
+        "reason": { "type": "string" },
+        "priority": { "type": "integer", "minimum": 1, "default": 1 }
+      }
+    }
+  }
+}

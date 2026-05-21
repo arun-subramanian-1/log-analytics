@@ -1,0 +1,282 @@
+# Application services — use after: docker compose up -d
+# Host logs: logs/docker/<service>/app.log (bind mount, survives container restart)
+
+x-app-logging: &app-logging
+  environment:
+    PYTHONUNBUFFERED: "1"
+    PORTAL_LOG_DIR: /var/log/portal
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-worker-logging: &worker-logging
+  environment:
+    PYTHONUNBUFFERED: "1"
+    PORTAL_LOG_DIR: /var/log/portal
+    PORTAL_WORKER_MODULE: app.worker
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  bff:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: apps/bff/Dockerfile
+    ports: ["8000:8000"]
+    volumes:
+      - ./logs/docker/bff:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: bff
+      PORTAL_UVICORN_PORT: "8000"
+      PORTAL_UVICORN_APP: app.main:app
+      DATABASE_URL: postgresql+asyncpg://portal:portal@postgres:5432/portal
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      AWS_ENDPOINT_URL: http://localstack:4566
+      INGESTION_URL: http://ingestion:8001
+      CASE_MANAGEMENT_URL: http://case-management:8002
+      KNOWLEDGE_BASE_URL: http://knowledge-base:8003
+      RESOLUTION_URL: http://resolution:8004
+      DIAGNOSTIC_URL: http://diagnostic:8005
+      NOTIFICATION_URL: http://notification:8006
+      AUTH_ADAPTER_URL: http://auth-adapter:8010
+      CONNECTOR_HUB_URL: http://connector-hub:8007
+      OPENSEARCH_URL: http://opensearch:9200
+      OPENSEARCH_INDEX_PREFIX: events
+      S3_RAW_BUCKET: portal-raw-logs
+    depends_on:
+      - case-management
+      - ingestion
+      - knowledge-base
+      - notification
+      - auth-adapter
+      - connector-hub
+      - opensearch
+
+  case-management:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: services/case-management/Dockerfile
+    ports: ["8002:8002"]
+    volumes:
+      - ./logs/docker/case-management:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: case-management
+      PORTAL_UVICORN_PORT: "8002"
+      PORTAL_UVICORN_APP: app.main:app
+      DATABASE_URL: postgresql+asyncpg://portal:portal@postgres:5432/portal
+    depends_on: [postgres]
+
+  ingestion:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    ports: ["8001:8001"]
+    volumes:
+      - ./logs/docker/ingestion:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: ingestion
+      PORTAL_UVICORN_PORT: "8001"
+      PORTAL_UVICORN_APP: app.main:app
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      AWS_ENDPOINT_URL: http://localstack:4566
+      CASE_MANAGEMENT_URL: http://case-management:8002
+      CONNECTOR_HUB_URL: http://connector-hub:8007
+    depends_on: [kafka, localstack, case-management, connector-hub]
+
+  connector-hub:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: services/connector-hub/Dockerfile
+    ports: ["8007:8007"]
+    volumes:
+      - ./logs/docker/connector-hub:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: connector-hub
+      PORTAL_UVICORN_PORT: "8007"
+      PORTAL_UVICORN_APP: app.main:app
+      CASE_MANAGEMENT_URL: http://case-management:8002
+      JIRA_BASE_URL: ${JIRA_BASE_URL:-}
+      JIRA_EMAIL: ${JIRA_EMAIL:-}
+      JIRA_API_TOKEN: ${JIRA_API_TOKEN:-}
+      JIRA_PROJECT_KEY: ${JIRA_PROJECT_KEY:-EAR}
+      JIRA_ISSUE_TYPE: ${JIRA_ISSUE_TYPE:-Bug}
+    depends_on: [case-management]
+
+  knowledge-base:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: services/knowledge-base/Dockerfile
+    ports: ["8003:8003"]
+    volumes:
+      - ./logs/docker/knowledge-base:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: knowledge-base
+      PORTAL_UVICORN_PORT: "8003"
+      PORTAL_UVICORN_APP: app.main:app
+
+  resolution:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: services/resolution/Dockerfile
+    ports: ["8004:8004"]
+    volumes:
+      - ./logs/docker/resolution:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: resolution
+      PORTAL_UVICORN_PORT: "8004"
+      PORTAL_UVICORN_APP: app.api:app
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_URL: redis://redis:6379/0
+      KNOWLEDGE_BASE_URL: http://knowledge-base:8003
+      CASE_MANAGEMENT_URL: http://case-management:8002
+      NOTIFICATION_URL: http://notification:8006
+    depends_on: [kafka, redis, knowledge-base, case-management]
+
+  diagnostic:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: services/diagnostic/Dockerfile
+    ports: ["8005:8005"]
+    volumes:
+      - ./logs/docker/diagnostic:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: diagnostic
+      PORTAL_UVICORN_PORT: "8005"
+      PORTAL_UVICORN_APP: app.main:app
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KNOWLEDGE_BASE_URL: http://knowledge-base:8003
+      CASE_MANAGEMENT_URL: http://case-management:8002
+      NOTIFICATION_URL: http://notification:8006
+      BEDROCK_ENABLED: "false"
+    depends_on: [kafka, knowledge-base, case-management]
+
+  notification:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: services/notification/Dockerfile
+    ports: ["8006:8006"]
+    volumes:
+      - ./logs/docker/notification:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: notification
+      PORTAL_UVICORN_PORT: "8006"
+      PORTAL_UVICORN_APP: app.main:app
+
+  auth-adapter:
+    <<: *app-logging
+    build:
+      context: .
+      dockerfile: services/auth-adapter/Dockerfile
+    ports: ["8010:8010"]
+    volumes:
+      - ./logs/docker/auth-adapter:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: auth-adapter
+      PORTAL_UVICORN_PORT: "8010"
+      PORTAL_UVICORN_APP: app.main:app
+
+  parser-worker:
+    <<: *worker-logging
+    build:
+      context: .
+      dockerfile: services/parser/Dockerfile
+    volumes:
+      - ./logs/docker/parser-worker:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: parser-worker
+      PORTAL_WORKER_MODULE: app.worker
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      AWS_ENDPOINT_URL: http://localstack:4566
+    depends_on: [kafka, localstack]
+
+  correlation-worker:
+    <<: *worker-logging
+    build:
+      context: .
+      dockerfile: services/correlation/Dockerfile
+    volumes:
+      - ./logs/docker/correlation-worker:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: correlation-worker
+      PORTAL_WORKER_MODULE: app.worker
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      OPENSEARCH_URL: http://opensearch:9200
+      KNOWLEDGE_BASE_URL: http://knowledge-base:8003
+      CASE_MANAGEMENT_URL: http://case-management:8002
+    depends_on: [kafka, opensearch, knowledge-base]
+
+  resolution-worker:
+    <<: *worker-logging
+    build:
+      context: .
+      dockerfile: services/resolution/Dockerfile
+    volumes:
+      - ./logs/docker/resolution-worker:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: resolution-worker
+      PORTAL_WORKER_MODULE: app.worker
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_URL: redis://redis:6379/0
+      KNOWLEDGE_BASE_URL: http://knowledge-base:8003
+      CASE_MANAGEMENT_URL: http://case-management:8002
+      NOTIFICATION_URL: http://notification:8006
+    depends_on: [kafka, redis, knowledge-base]
+
+  diagnostic-worker:
+    <<: *worker-logging
+    build:
+      context: .
+      dockerfile: services/diagnostic/Dockerfile
+    volumes:
+      - ./logs/docker/diagnostic-worker:/var/log/portal
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PORTAL_LOG_DIR: /var/log/portal
+      SERVICE_NAME: diagnostic-worker
+      PORTAL_WORKER_MODULE: app.worker
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KNOWLEDGE_BASE_URL: http://knowledge-base:8003
+      CASE_MANAGEMENT_URL: http://case-management:8002
+      NOTIFICATION_URL: http://notification:8006
+      BEDROCK_ENABLED: "false"
+    depends_on: [kafka, knowledge-base, case-management]

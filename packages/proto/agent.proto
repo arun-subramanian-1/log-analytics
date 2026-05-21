@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package portal.agent.v1;
+
+option go_package = "github.com/portal/agent/v1";
+
+// Agent API for device registration, log streaming, and command polling.
+
+service AgentService {
+  rpc RegisterDevice(RegisterDeviceRequest) returns (RegisterDeviceResponse);
+  rpc StreamLogs(stream LogChunk) returns (StreamLogsResponse);
+  rpc PollCommands(PollCommandsRequest) returns (PollCommandsResponse);
+  rpc UploadArtifact(UploadArtifactRequest) returns (UploadArtifactResponse);
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+}
+
+message RegisterDeviceRequest {
+  string tenant_id = 1;
+  string hostname = 2;
+  string os = 3;
+  string os_version = 4;
+  string agent_version = 5;
+  string app_version = 6;
+  string hardware_id = 7;
+}
+
+message RegisterDeviceResponse {
+  string device_id = 1;
+  string access_token = 2;
+  int64 token_expires_at = 3;
+}
+
+message LogChunk {
+  string batch_id = 1;
+  string case_id = 2;
+  string log_type = 3;
+  bytes payload = 4;
+  int32 sequence = 5;
+  bool is_final = 6;
+}
+
+message StreamLogsResponse {
+  string batch_id = 1;
+  string s3_uri = 2;
+  string checksum = 3;
+}
+
+message PollCommandsRequest {
+  string device_id = 1;
+  string tenant_id = 2;
+}
+
+message PollCommandsResponse {
+  repeated CollectionCommand commands = 1;
+}
+
+message CollectionCommand {
+  string request_id = 1;
+  string case_id = 2;
+  string manifest_json = 3;
+}
+
+message UploadArtifactRequest {
+  string request_id = 1;
+  string device_id = 2;
+  bytes payload = 3;
+  string content_type = 4;
+}
+
+message UploadArtifactResponse {
+  string artifact_s3_uri = 1;
+}
+
+message HeartbeatRequest {
+  string device_id = 1;
+  string agent_version = 2;
+}
+
+message HeartbeatResponse {
+  bool ok = 1;
+}

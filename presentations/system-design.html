@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Log Analytics & Resolution Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f0f4f8;--surface:#fff;--ink:#0f172a;--ink2:#334155;--muted:#64748b;
+  --blue:#2563eb;--blue-l:#dbeafe;--teal:#0d9488;--teal-l:#ccfbf1;
+  --orange:#ea580c;--orange-l:#ffedd5;--violet:#7c3aed;--violet-l:#ede9fe;
+  --gray-l:#f1f5f9;--border:#e2e8f0;
+  --r:14px;--shadow:0 6px 24px rgba(15,23,42,.07);
+}
+html,body{height:100%;overflow:hidden;font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+#deck{height:100vh;width:100vw;position:relative}
+.slide{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  height:100vh;width:100%;
+  padding:2vh 3vw 72px;
+  background:linear-gradient(150deg,#f8fafc,#eef2f7 50%,#e8edf4);
+  opacity:0;transform:translateX(14px);transition:opacity .35s,transform .35s;
+}
+.slide.active{display:flex;opacity:1;transform:none}
+.s-tag{display:inline-block;font-size:.82rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);background:var(--blue-l);padding:.35rem .85rem;border-radius:999px;margin-bottom:.35rem}
+.s-title{font-size:clamp(1.8rem,4.2vw,2.8rem);font-weight:800;line-height:1.12;letter-spacing:-.02em}
+.s-sub{font-size:clamp(1.05rem,2vw,1.3rem);color:var(--ink2);line-height:1.5;margin-top:.25rem}
+.s-header{flex-shrink:0;margin-bottom:clamp(.4rem,1vh,.7rem)}
+.s-body{flex:1;display:flex;flex-direction:column;gap:clamp(.5rem,1.2vh,.9rem);min-height:0;width:100%}
+
+/* Mermaid panels — FILL remaining space */
+.mermaid-wrap{
+  flex:1;min-height:0;width:100%;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  box-shadow:var(--shadow);padding:1rem 1.5rem;overflow:hidden;
+  position:relative;
+}
+.mermaid-wrap svg{width:100%!important;height:auto!important;max-height:100%!important}
+.mermaid-wrap pre{width:100%;height:100%;display:flex;align-items:center;justify-content:center;margin:0;overflow:hidden}
+/* Fallback text — shown only if mermaid fails */
+.mermaid-wrap .fallback{display:none;font-size:1.1rem;color:var(--muted);text-align:center;padding:2rem}
+.mermaid-wrap.failed .mermaid{display:none}
+.mermaid-wrap.failed .fallback{display:block}
+
+/* Side-by-side: diagram + info */
+.split{display:grid;gap:clamp(.6rem,1.2vw,1rem);flex:1;min-height:0;width:100%}
+.split-60-40{grid-template-columns:1.5fr 1fr}
+.split-50-50{grid-template-columns:1fr 1fr}
+.split-40-60{grid-template-columns:1fr 1.5fr}
+@media(max-width:900px){.split{grid-template-columns:1fr!important}}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:clamp(.9rem,2vw,1.3rem);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.card h3{font-size:clamp(1.05rem,1.8vw,1.25rem);font-weight:700;margin-bottom:.45rem;padding-bottom:.35rem;border-bottom:2px solid var(--border)}
+.card p,.card li{font-size:clamp(.95rem,1.6vw,1.1rem);color:var(--ink2);line-height:1.55}
+.card ul{margin-left:1.1rem;margin-top:.2rem}.card li{margin-bottom:.3rem}.card li::marker{color:var(--blue)}
+.top-b{border-top:4px solid var(--blue)}.top-o{border-top:4px solid var(--orange)}.top-t{border-top:4px solid var(--teal)}.top-v{border-top:4px solid var(--violet)}
+
+.pills{display:flex;flex-wrap:wrap;gap:.5rem}.pill{background:var(--surface);border:1px solid var(--border);padding:.4rem .85rem;border-radius:999px;font-size:clamp(.85rem,1.35vw,.98rem);box-shadow:0 2px 6px rgba(15,23,42,.04)}.pill strong{color:var(--blue)}
+.callout{background:var(--orange-l);border-left:4px solid var(--orange);padding:.7rem 1rem;border-radius:0 10px 10px 0;font-size:clamp(.95rem,1.55vw,1.08rem);color:var(--ink2);flex-shrink:0}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:clamp(.92rem,1.5vw,1.05rem);background:var(--surface);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+th,td{padding:clamp(.5rem,1vh,.7rem) clamp(.7rem,1.3vw,1rem);text-align:left;border-bottom:1px solid var(--border)}
+th{background:var(--gray-l);color:var(--teal);font-weight:700}tr:last-child td{border-bottom:none}
+code{font-family:"SF Mono",ui-monospace,monospace;font-size:.88em;background:var(--teal-l);color:var(--teal);padding:.1em .35em;border-radius:4px}
+.hl{color:var(--teal);font-weight:700}
+
+.slide.title .s-body{justify-content:center;max-width:56rem}
+.slide.title .s-title{font-size:clamp(2.5rem,6.5vw,4.2rem);background:linear-gradient(135deg,var(--ink),var(--blue),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.accent-bar{width:120px;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--orange),var(--blue),var(--teal));margin:1rem 0 1.25rem}
+
+#controls{position:fixed;bottom:0;left:0;right:0;z-index:200;display:flex;align-items:center;padding:.55rem 1.25rem;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-top:1px solid var(--border);box-shadow:0 -4px 20px rgba(15,23,42,.05)}
+.nav-g{display:flex;align-items:center;gap:.35rem}
+#pbar-w{flex:1;max-width:300px;height:4px;background:var(--border);border-radius:2px;margin:0 1rem;overflow:hidden}
+#pbar{height:100%;background:linear-gradient(90deg,var(--orange),var(--blue));transition:width .3s;border-radius:2px}
+#sctr{font-size:.82rem;font-weight:700;color:var(--muted);min-width:3.5rem;text-align:center}
+.nb{height:38px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,.05);transition:border-color .15s,transform .15s;font-family:inherit}
+.nb:hover:not(:disabled){border-color:var(--blue);transform:scale(1.04)}.nb:disabled{opacity:.35;cursor:not-allowed}
+.nb-a{width:38px;font-size:1.2rem}.nb-t{padding:0 .7rem;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+#help{position:fixed;top:.75rem;right:1rem;z-index:50;font-size:.72rem;color:var(--muted);background:rgba(255,255,255,.9);padding:.25rem .6rem;border-radius:6px;border:1px solid var(--border);transition:opacity .3s}
+@media print{.slide{display:flex!important;page-break-after:always;opacity:1;transform:none}#controls,#help{display:none}}
+</style>
+</head>
+<body>
+<div id="help">Home · End · ← → · F fullscreen</div>
+<div id="deck">
+
+<!-- 1 TITLE -->
+<section class="slide title active" data-title="Title">
+  <div class="s-header"><span class="s-tag">System design</span></div>
+  <div class="s-body">
+    <div class="s-title">Log Analytics &amp;<br>Resolution Portal</div>
+    <div class="accent-bar"></div>
+    <p class="s-sub">Automating the troubleshooting lifecycle for enterprise Windows &amp; macOS desktop apps — when direct customer access is restricted.</p>
+    <div class="pills" style="margin-top:1.25rem">
+      <span class="pill"><strong>Dual</strong> ingest lanes</span>
+      <span class="pill"><strong>3-tier</strong> resolution</span>
+      <span class="pill"><strong>Version</strong> policy</span>
+      <span class="pill"><strong>Signed</strong> reverse-payload</span>
+      <span class="pill"><strong>Idempotent</strong> ITSM</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 SCENARIO -->
+<section class="slide" data-title="Scenario">
+  <div class="s-header">
+    <span class="s-tag">Problem statement</span>
+    <div class="s-title">Scenario</div>
+  </div>
+  <div class="s-body">
+    <div class="mermaid-wrap">
+      <pre class="mermaid">
+flowchart LR
+  subgraph challenge [Challenge]
+    A[Business-critical desktop apps]
+    B[Restricted customer access]
+    C[High-volume log streams]
+    D[MTTR pressure]
+  end
+  subgraph goals [Goals]
+    E[Known issues - self-service]
+    F[Unknown - targeted collection]
+    G[One case, one ticket]
+    H[Learn over time]
+  end
+  A -->|"playbook + fix card"| E
+  B -->|"no RDP — async only"| F
+  C -->|"raw, EVTX, unified"| G
+  D -->|"automate deflection"| H
+      </pre>
+      <div class="fallback">Challenge (business-critical apps, restricted access, log volume, MTTR) → Goals (self-service, targeted collection, one ticket, learn over time)</div>
+    </div>
+    <div class="pills">
+      <span class="pill"><strong>2</strong> ingest lanes</span>
+      <span class="pill"><strong>3</strong> resolution tiers</span>
+      <span class="pill"><strong>7y</strong> audit retention</span>
+      <span class="pill"><strong>95%</strong> test coverage</span>
+    </div>
+  </div>
+</section>
+
+<!-- 3 CONSTRAINTS -->
+<section class="slide" data-title="Constraints">
+  <div class="s-header">
+    <span class="s-tag">Design constraints</span>
+    <div class="s-title">Enterprise realities</div>
+  </div>
+  <div class="s-body">
+    <div class="mermaid-wrap">
+      <pre class="mermaid">
+flowchart TB
+  subgraph ops [Operational]
+    O1[Air-gapped endpoints]
+    O2[Throttle at scale]
+    O3[Multi-tenant isolation]
+    O4[Idempotent ITSM]
+  end
+  subgraph eng [Product / Engineering]
+    E1[Legacy without SDK]
+    E2[Version-aware fixes]
+    E3[SKU-scoped playbooks]
+    E4[Server-assigned case_id]
+  end
+  ops -->|"async collection"| D[NormalizedEvent schema]
+  eng -->|"OS-agnostic correlation"| D
+      </pre>
+      <div class="fallback">Operational (air-gapped, throttle, multi-tenant, idempotent ITSM) + Product (legacy, version-aware, SKU-scoped, server case_id) → One NormalizedEvent schema</div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 ARCHITECTURE -->
+<section class="slide" data-title="Architecture">
+  <div class="s-header">
+    <span class="s-tag">High-level</span>
+    <div class="s-title">End-to-end architecture</div>
+  </div>
+  <div class="s-body">
+    <div class="mermaid-wrap">
+      <pre class="mermaid">
+flowchart TB
+  LA[Lane A - Log streaming] --> ING[IngestionService + Throttle]
+  LB[Lane B - Client error_id] --> ING
+  ING --> S3[(S3 Raw Logs)]
+  ING --> KF[(Kafka)]
+  KF --> PR[Parser Workers]
+  PR --> NE[NormalizedEvent]
+  NE --> CR[CorrelationService]
+  CR --> OS[(OpenSearch)]
+  CR --> T1{Tier 1 Rules}
+  LB -.->|"direct KB lookup"| T1
+  T1 -->|"hit"| PB[Playbook - Customer Fix]
+  T1 -->|"miss"| T2{Tier 2 kNN}
+  T2 -->|"hit"| PB
+  T2 -->|"miss"| T3[Tier 3 - Diagnostic Agents]
+  VP[Version Policy] --> T1
+  T3 --> KB[(Knowledge Base)]
+  PB --> JIRA[Jira / Salesforce]
+  PB --> PG[(Aurora PostgreSQL)]
+  ING -.->|"reverse_payload_url"| RP[Reverse Payload]
+      </pre>
+      <div class="fallback">Desktop → Ingestion (S3 + Kafka) → Parser → Correlation (OpenSearch) → Resolution (Tier 1 rules → Tier 2 kNN → Tier 3 AI) → Playbook / Jira / Reverse Payload</div>
+    </div>
+    <div class="pills">
+      <span class="pill"><strong>React</strong> BFF</span><span class="pill"><strong>Python</strong> µservices</span><span class="pill"><strong>Kafka</strong></span><span class="pill"><strong>OpenSearch</strong></span><span class="pill"><strong>Aurora</strong></span><span class="pill"><strong>C++</strong> SDK</span><span class="pill"><strong>Rust</strong> agents</span>
+    </div>
+  </div>
+</section>
+
+<!-- 5 DUAL INGEST -->
+<section class="slide" data-title="Dual ingest">
+  <div class="s-header">
+    <span class="s-tag">Differentiator</span>
+    <div class="s-title">Dual ingest — one portal, two lanes</div>
+  </div>
+  <div class="s-body">
+    <div class="split split-60-40">
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart TB
+  subgraph laneA [Lane A - Log Streaming]
+    A1[Upload log batch via agent]
+    A2[Parse into N NormalizedEvents]
+    A3[Each event gets its own signature]
+  end
+  subgraph laneB [Lane B - Application-Known Errors]
+    B1[App reports error_id + source line]
+    B2[Sends error_id + instance_id]
+    B3[Direct KB lookup conf=1.0]
+  end
+  subgraph shared [Shared]
+    CC[ClientContext]
+    ISS[Issue Catalog]
+    CASE[One Case - One Jira]
+  end
+  A1 --> A2 --> A3 --> ISS
+  B1 --> B2 --> B3 --> ISS
+  CC --> ISS
+  ISS --> CASE
+        </pre>
+        <div class="fallback">Lane A (log streaming, signature hash) + Lane B (error_id, direct KB) → shared Issue Catalog → One Case/Jira</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.7rem;min-height:0">
+        <div class="card top-o" style="flex:1">
+          <h3>Lane A — Log streaming</h3>
+          <ul>
+            <li><strong>What:</strong> Upload log files (EVTX, unified, raw text) — server parses &amp; derives problem identity</li>
+            <li><strong>Bucket:</strong> Server-derived <code>signature_hash</code> — one batch → N events → N signatures → N issues</li>
+            <li><strong>When:</strong> Broad telemetry, OS-level failures, multi-problem diagnosis from a single upload</li>
+          </ul>
+        </div>
+        <div class="card top-b" style="flex:1">
+          <h3>Lane B — Application-known errors</h3>
+          <ul>
+            <li><strong>What:</strong> App reports a known <code>error_id</code> + source file &amp; line — single round-trip</li>
+            <li><strong>Bucket:</strong> <code>error_id</code> + <code>source_file:line</code> — same <code>error_id</code> from different call sites produces different hashes</li>
+            <li><strong>When:</strong> App already knows the error category — no log parsing needed, direct KB lookup</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 CLIENT MODEL -->
+<section class="slide" data-title="Client model">
+  <div class="s-header">
+    <span class="s-tag">Restricted endpoints</span>
+    <div class="s-title">Desktop client model</div>
+  </div>
+  <div class="s-body">
+    <div class="mermaid-wrap">
+      <pre class="mermaid">
+sequenceDiagram
+  participant App as Product App
+  participant Lib as log_collector_lib
+  participant Coll as log-collector
+  participant API as Ingestion API
+  participant S3 as S3 (server-owned)
+
+  App->>Lib: Report error (error_id, source_file, line)
+  Lib->>Coll: Spawn collector as separate process
+  Coll->>Coll: Gather logs, stack, context
+  Coll->>API: POST /api/v1/errors (report + client_context)
+  Note over API: Assigns case_id, throttle decision
+  API-->>Coll: case_id, throttle, reverse_payload_url
+  alt reverse_payload_url present
+    Coll->>API: GET /reverse-payload-manifests/{id}
+    API-->>Coll: Ed25519-signed manifest
+    Coll->>Coll: Verify signature, execute scoped collection
+    Coll->>API: Upload artifacts
+    API->>S3: Store (tenant-scoped)
+  end
+      </pre>
+      <div class="fallback">Product App → log_collector_lib → spawn log-collector → POST /errors → case_id + throttle + optional reverse-payload manifest</div>
+    </div>
+    <div class="pills">
+      <span class="pill"><strong>Process isolation</strong> — log collection runs in a separate process so it doesn't affect app stability or performance</span>
+      <span class="pill"><strong>Tenant-scoped HTTP</strong> — collector identifies via tenant + device id; no AWS / Kafka / Postgres credentials on the endpoint</span>
+      <span class="pill"><strong>Scoped collection</strong> — reverse-payload manifests are Ed25519-signed and execute only allowlisted commands</span>
+    </div>
+  </div>
+</section>
+
+<!-- 7 PARSING -->
+<section class="slide" data-title="Parsing">
+  <div class="s-header">
+    <span class="s-tag">Multi-format</span>
+    <div class="s-title">Parsing → NormalizedEvent</div>
+  </div>
+  <div class="s-body">
+    <div class="split split-60-40">
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart LR
+  B[LogBatch from S3/Kafka] --> R{Router by log_type}
+  R -->|"raw_text"| RT[RawTextParser]
+  R -->|"windows_event"| WE[WindowsParser]
+  R -->|"macos_unified"| MU[macOSParser]
+  RT --> NE[NormalizedEvent]
+  WE --> NE
+  MU --> NE
+  NE --> K[Kafka log.batch.parsed]
+        </pre>
+        <div class="fallback">LogBatch → Router (raw/EVTX/unified) → OS-specific parser → NormalizedEvent → Kafka</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.7rem;min-height:0">
+        <div class="card top-t" style="flex:1;justify-content:center">
+          <h3>Same schema everywhere</h3>
+          <p style="font-size:clamp(.95rem,1.5vw,1.1rem)">Correlation never branches on OS — parsers are the <strong>only</strong> OS-specific layer.</p>
+          <p style="font-size:clamp(.95rem,1.5vw,1.1rem)"><strong>UC-3:</strong> Same <code>signature_hash</code> from macOS + Windows batches → one ISSUE.</p>
+        </div>
+        <div class="card top-v" style="flex:1;justify-content:center">
+          <h3>signature_hash generation</h3>
+          <p style="font-size:clamp(.95rem,1.5vw,1.1rem)"><code>sha256(error_code : module : message[:200])[:16]</code></p>
+          <p style="font-size:clamp(.9rem,1.3vw,1rem);margin-top:.3rem">64-bit hash per tenant. Deterministic — same error produces the same bucket key regardless of OS, timestamp, or device.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 CORRELATION -->
+<section class="slide" data-title="Correlation">
+  <div class="s-header">
+    <span class="s-tag">Pattern identification</span>
+    <div class="s-title">Correlation &amp; issue labeling</div>
+  </div>
+  <div class="s-body">
+    <div class="mermaid-wrap">
+      <pre class="mermaid">
+flowchart TB
+  subgraph laneA [Lane A Path]
+    P[log.batch.parsed] --> E[Source map enrichment]
+    E --> IDX[OpenSearch index]
+    IDX --> CL[Event clustering]
+    CL --> SIG[FailureSignature hash]
+  end
+  subgraph laneB [Lane B Path]
+    ER[client.error.received] --> DM[Direct KB lookup conf=1.0]
+  end
+  SIG --> LBL{Known in KB?}
+  DM --> LBL
+  LBL -->|"Yes + playbook"| VP{Version Policy}
+  VP -->|"observed < fixed_in"| ISS[Show playbook]
+  VP -->|"observed >= fixed_in, same sig"| REG[REGRESSION - new P1 ticket]
+  VP -->|"suppressed"| CO[Count only]
+  LBL -->|"Yes, no playbook"| NOFIX[Issue tracked, no fix yet]
+  LBL -->|"No match"| NEW[Candidate new issue]
+  ISS --> OUT[log.correlated]
+  REG --> OUT
+  CO --> OUT
+  NOFIX --> OUT
+  NEW -->|"triggers diagnostic"| DIAG[AI Diagnostic Agents]
+  DIAG --> OUT
+      </pre>
+      <div class="fallback">Lane A: parsed → signature | Lane B: error_id → KB | Known+playbook → fix | Known, no playbook → track | Unknown → AI diagnostic agents → log.correlated</div>
+    </div>
+    <div class="callout"><strong>Regression example:</strong> Bug fixed in 1.5, same signature reappears in 1.6 or 2.0 → version policy flags <strong>REGRESSION</strong> → new P1 ticket linked to original, old playbook is <em>not</em> shown (the fix didn't hold). <strong>Playbook sources:</strong> curator-written, AI-drafted (curator approves), auto-demoted when precision &lt; 0.6.</div>
+  </div>
+</section>
+
+<!-- 9 RESOLUTION -->
+<section class="slide" data-title="Resolution">
+  <div class="s-header">
+    <span class="s-tag">Known issues</span>
+    <div class="s-title">Resolution — self-service</div>
+  </div>
+  <div class="s-body">
+    <div class="mermaid-wrap">
+      <pre class="mermaid">
+flowchart LR
+  C[log.correlated] --> VP{Version Policy}
+  VP -->|"suppressed"| CO[Count only]
+  VP -->|"actionable"| T1{Tier 1 Rules}
+  T1 -->|"hit"| PB[Playbook Fix Card]
+  T1 -->|"miss"| T2{Tier 2 kNN}
+  T2 -->|"hit"| PB
+  T2 -->|"miss"| T3[Tier 3 AI Agents]
+  PB --> SYNC[Sync Jira / Salesforce]
+  PB --> NOTIFY[Notify customer]
+  T3 -->|"Triage+RootCause+Collection"| MANIFEST[Signed CollectionManifest]
+  T3 -->|"draft playbook"| KB[KB draft for curator review]
+      </pre>
+      <div class="fallback">log.correlated → Version Policy → Tier 1 rules → Tier 2 kNN → Tier 3 AI diagnostic → Playbook / ITSM sync / Collection manifest</div>
+    </div>
+    <div class="callout"><strong>Rule-first, AI-second</strong> (ADR-003) — Tier 1 rules handle the common path (2–4 s). When all tiers miss, <strong>AI diagnostic agents</strong> (Triage → RootCause → Collection) produce a signed CollectionManifest <em>and</em> draft a KB playbook for curator review.</div>
+  </div>
+</section>
+
+<!-- 10 VERSION POLICY -->
+<section class="slide" data-title="Version policy">
+  <div class="s-header">
+    <span class="s-tag">False calm prevention</span>
+    <div class="s-title">Version-aware policy</div>
+  </div>
+  <div class="s-body">
+    <div class="split split-50-50">
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart TD
+  O[New occurrence] --> C{observed vs fixed_in?}
+  C -->|"observed < fixed_in"| A[ACTIONABLE - show playbook]
+  C -->|"observed >= fixed_in"| D{Fix deployed on device?}
+  D -->|"No"| P[PENDING UPGRADE - count only]
+  D -->|"Yes, same bucket"| R[REGRESSION - new P1 ticket]
+  D -->|"Yes, different bucket"| N[CLOSED - benign duplicate]
+        </pre>
+        <div class="fallback">observed &lt; fixed → Actionable | observed ≥ fixed + not deployed → Pending | deployed + same bucket → Regression | deployed + different → Closed</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.7rem;min-height:0">
+        <table style="flex:1">
+          <thead><tr><th>observed</th><th>fixed_in</th><th>bucket</th><th>Action</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>1.4.x</td><td>1.5.0</td><td>—</td><td class="hl">Actionable</td><td>Old version, fix exists → show playbook</td></tr>
+            <tr><td>1.5.0</td><td>1.5.0</td><td>—</td><td>Pending</td><td>Fix version matches but not yet deployed on device</td></tr>
+            <tr><td>1.5.0</td><td>1.5.0</td><td>same</td><td class="hl">REGRESSION</td><td>Fix deployed, <strong>same</strong> error signature recurs</td></tr>
+            <tr><td>1.5.1</td><td>1.5.0</td><td>different</td><td>Closed</td><td>Past fix, <strong>different</strong> signature → original bug is gone</td></tr>
+          </tbody>
+        </table>
+        <div class="callout"><strong>1.5.1 + different bucket = Closed:</strong> the device runs a version <em>past</em> the fix, and the error has a <em>different</em> signature — the original bug is resolved. The new error (if any) opens its own separate case.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 DIAGNOSTIC -->
+<section class="slide" data-title="Diagnostic">
+  <div class="s-header">
+    <span class="s-tag">Unknown / ambiguous</span>
+    <div class="s-title">Smart diagnostic pipeline</div>
+  </div>
+  <div class="s-body">
+    <div class="split split-60-40">
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+sequenceDiagram
+  participant Res as Resolution
+  participant K as Kafka
+  participant Orch as Orchestrator
+  participant T as TriageAgent
+  participant R as RootCauseAgent
+  participant C as CollectionAgent
+  participant UI as Notification
+
+  Res->>K: diagnostic.requested
+  K->>Orch: Consume event
+  Orch->>T: Classify priority
+  T-->>Orch: route=product_team, P2
+  Orch->>R: Generate hypotheses (LLM)
+  R-->>Orch: 3 ranked hypotheses
+  Orch->>C: Build CollectionManifest
+  C-->>Orch: manifest ready
+  Orch->>K: agent.workflow.completed
+  Orch->>UI: SSE notify analyst + customer
+        </pre>
+        <div class="fallback">Resolution → Kafka diagnostic.requested → Orchestrator → TriageAgent → RootCauseAgent (LLM) → CollectionAgent (manifest) → notify</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.7rem;min-height:0">
+        <div class="card top-t" style="flex:1">
+          <h3>Targeted collection</h3>
+          <ul>
+            <li>Specific log files &amp; time windows</li>
+            <li>Config snapshots (redacted)</li>
+            <li>Registry / plist (allowlisted)</li>
+            <li>Evidence templates from KB RAG</li>
+          </ul>
+        </div>
+        <div class="card top-v" style="flex:1">
+          <h3>UC-2 path</h3>
+          <p>Unknown → diagnostic → KB draft → admin approves → new ISSUE → Jira</p>
+          <p style="margin-top:.5rem">Copilot: <code>POST /cases/{id}/ask</code></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 REVERSE PAYLOAD -->
+<section class="slide" data-title="Reverse payload">
+  <div class="s-header">
+    <span class="s-tag">Automated collection</span>
+    <div class="s-title">Reverse-payload manifests</div>
+  </div>
+  <div class="s-body">
+    <div class="split split-60-40">
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+sequenceDiagram
+  participant API as Ingestion API
+  participant Coll as log-collector
+  participant S3 as S3 (server-owned)
+
+  Note over API: reverse_payloads.yaml matches error pattern
+  API-->>Coll: Response includes reverse_payload_url
+  Coll->>API: GET /reverse-payload-manifests/{id}
+  API-->>Coll: Ed25519-signed JSON manifest
+  Note over Coll: Verify signature with public key
+  Note over Coll: Parse allowlisted command list
+  Coll->>Coll: Collect app.log (last 10min)
+  Coll->>Coll: Dump registry keys (scoped)
+  Coll->>Coll: Capture network config
+  Coll->>API: POST /api/v1/collection/{id}/artifact (multipart)
+  Note over Coll,API: Tenant + device-id headers; server holds S3 IAM
+  API->>S3: Server-side write (tenant-scoped key)
+  Note over S3: Available in portal case timeline
+        </pre>
+        <div class="fallback">Ingestion returns reverse_payload_url → collector GETs Ed25519-signed manifest → verifies → runs scoped commands → uploads artifacts to ingestion (tenant + device-id headers). Ingestion writes to S3.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.7rem;min-height:0">
+        <div class="card top-t" style="flex:1">
+          <h3>Why this design?</h3>
+          <p>Customers cannot grant RDP/SSH. The portal pushes a <strong>minimal, auditable</strong> script instead of "send everything."</p>
+        </div>
+        <div class="card top-v" style="flex:1">
+          <h3>Future</h3>
+          <ul>
+            <li>V8-isolated JS diagnostic scripts</li>
+            <li>Compressed signed bundles</li>
+            <li>Supply-chain controls (ADR-004)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 ITSM -->
+<section class="slide" data-title="ITSM">
+  <div class="s-header">
+    <span class="s-tag">Scale support</span>
+    <div class="s-title">ITSM — Jira &amp; Salesforce</div>
+  </div>
+  <div class="s-body">
+    <div class="mermaid-wrap">
+      <pre class="mermaid">
+flowchart LR
+  subgraph portal [Portal - source of truth]
+    ISS[Issue ISSUE-1042]
+    OCC[Occurrence]
+    CASE[Case - server case_id]
+  end
+  subgraph itsm [External ITSM - POC]
+    JIRA[Jira Cloud PROJ-100]
+  end
+  subgraph planned [Planned]
+    SF[Salesforce Case]
+    WH[Inbound webhooks - status sync]
+  end
+  ISS --> OCC --> CASE
+  CASE -->|"Connector Hub - API token"| JIRA
+  CASE -.->|"future"| SF
+  JIRA -.->|"future webhook"| WH
+  subgraph merge [Merge UC-6]
+    LA2[Lane A signature] --> ISS
+    LB2[Lane B error_id] --> ISS
+  end
+      </pre>
+      <div class="fallback">Portal Issue → Occurrence → Case → Connector Hub → Jira (POC, outbound). Salesforce + inbound webhooks planned. Lane A + B merge on same issue.</div>
+    </div>
+    <div class="callout"><strong>POC:</strong> outbound Jira via Cloud API token; idempotent dedup by Jira label + DB. <strong>Planned:</strong> Jira OAuth 3LO, inbound webhooks (needs public ingress), Salesforce adapter. Portal owns issue truth; ITSM owns assignee &amp; SLA.</div>
+  </div>
+</section>
+
+<!-- 14 STORAGE -->
+<section class="slide" data-title="Storage">
+  <div class="s-header">
+    <span class="s-tag">Scale &amp; retention</span>
+    <div class="s-title">Storage topology</div>
+  </div>
+  <div class="s-body">
+    <div class="split split-50-50">
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart TB
+  ING[Ingestion] --> S3R[(S3 raw-logs 90d)]
+  ING --> S3A[(S3 artifacts 90d)]
+  ING --> KF[(Kafka 7d)]
+  KF --> PR[Parser]
+  PR --> OS[(OpenSearch 30d)]
+  OS --> COR[Correlation]
+  COR --> PG[(Aurora PostgreSQL)]
+  ING --> RD[(Redis - Throttle)]
+        </pre>
+        <div class="fallback">Ingestion → S3 (90d) + Kafka (7d) → Parser → OpenSearch (30d) → Correlation → Aurora (indefinite). Redis for throttle.</div>
+      </div>
+      <table>
+        <thead><tr><th>Store</th><th>What</th><th>Retention</th></tr></thead>
+        <tbody>
+          <tr><td class="hl">S3 raw</td><td>Immutable originals; re-parse, audit</td><td>90d → Glacier</td></tr>
+          <tr><td class="hl">Kafka</td><td>Event bus, replay</td><td>7d</td></tr>
+          <tr><td class="hl">OpenSearch</td><td>NormalizedEvent, kNN, timeline</td><td>30d hot</td></tr>
+          <tr><td class="hl">Aurora PG</td><td>Cases, issues, tickets, audit</td><td>Indefinite / 7y</td></tr>
+          <tr><td class="hl">Redis</td><td>Idempotency, throttle, hot playbooks</td><td>min–hrs</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 15 USE CASES -->
+<section class="slide" data-title="Use cases">
+  <div class="s-header">
+    <span class="s-tag">End-to-end</span>
+    <div class="s-title">Use cases</div>
+  </div>
+  <div class="s-body">
+    <table style="flex:1">
+      <thead><tr><th>UC</th><th>Flow</th><th>Outcome</th></tr></thead>
+      <tbody>
+        <tr><td class="hl">UC-1</td><td>Support uploads EVTX → signature matches KB</td><td>Instant fix card</td></tr>
+        <tr><td class="hl">UC-2</td><td>Unknown pattern → diagnostic agents → KB draft</td><td>New ISSUE → Jira</td></tr>
+        <tr><td class="hl">UC-3</td><td>macOS + Windows same signature</td><td>One ISSUE across OS</td></tr>
+        <tr><td class="hl">UC-4</td><td>1.4.x actionable → 1.5.0 regression</td><td>Version policy + new ticket</td></tr>
+        <tr><td class="hl">UC-5</td><td>Lane B <code>error_id</code> → KB direct map</td><td>Skip diagnostic, playbook instantly</td></tr>
+        <tr><td class="hl">UC-6</td><td>Lane A + B same case</td><td>Merged occurrence, one Jira</td></tr>
+        <tr><td class="hl">UC-7</td><td>SKU-scoped suppression</td><td>Beta issue hidden for Pro SKU</td></tr>
+        <tr><td class="hl">UC-8</td><td>Jira Done webhook (planned)</td><td>Portal case auto-closed on ITSM resolution</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 16 IMPLEMENTATION -->
+<section class="slide" data-title="Implementation">
+  <div class="s-header">
+    <span class="s-tag">This repository</span>
+    <div class="s-title">Implemented capabilities</div>
+    <p class="s-sub">Working POC — services, clients, and quality gates are in-repo today.</p>
+  </div>
+  <div class="s-body">
+    <div class="split split-50-50">
+      <div class="card top-b">
+        <h3>Backend services</h3>
+        <ul>
+          <li><strong>Ingestion</strong> — Lane B POST /errors, throttling, reverse-payload Ed25519</li>
+          <li><strong>Pipeline</strong> — parser → correlation → resolution; Kafka; OpenSearch</li>
+          <li><strong>Diagnostic agents</strong> — triage, root-cause, collection (Ollama / Bedrock)</li>
+          <li><strong>Case + KB + BFF</strong> — case management, playbooks, React portal</li>
+        </ul>
+      </div>
+      <div class="card top-t">
+        <h3>Clients &amp; engineering</h3>
+        <ul>
+          <li><strong>C++ SDK</strong> — <code>log_collector_lib</code> spawn-only + <code>log-collector</code></li>
+          <li><strong>Rust agents</strong> — fleet registration, Lane A streaming, heartbeat</li>
+          <li><strong>Quality</strong> — 95% coverage gate, ADRs, architecture docs</li>
+          <li><strong>DevEx</strong> — Docker Compose local + remote; LocalStack S3</li>
+        </ul>
+      </div>
+    </div>
+    <div class="pills">
+      <span class="pill"><strong>10+</strong> microservices</span>
+      <span class="pill"><strong>2</strong> client runtimes</span>
+      <span class="pill"><strong>18</strong> arch docs</span>
+      <span class="pill"><strong>PLAN.md</strong> living checklist</span>
+    </div>
+  </div>
+</section>
+
+<!-- 17 COMPETITOR ANALYSIS -->
+<section class="slide" data-title="Competitors">
+  <div class="s-header">
+    <span class="s-tag">Build vs buy</span>
+    <div class="s-title">Why not ELK / Sentry / Datadog?</div>
+    <p class="s-sub">A support-workflow engine that ingests logs — not a log search platform that surfaces tickets.</p>
+  </div>
+  <div class="s-body">
+    <table style="flex:1">
+      <thead><tr><th>Tool</th><th>Built for</th><th>This portal adds</th><th>Use them when</th></tr></thead>
+      <tbody>
+        <tr><td class="hl">Sentry</td><td>SDK exceptions for developers</td><td>+ log files you don't own + OS events + self-service playbooks + signed reverse payloads</td><td>SDK-instrumented backend; customers don't see dashboard</td></tr>
+        <tr><td class="hl">ELK / Elastic</td><td>Full-text log search by humans</td><td>Closing tickets <em>before</em> a human reads logs (<code>signature → playbook</code> point-read)</td><td>K8s cluster you operate; compliance full-text search</td></tr>
+        <tr><td class="hl">Splunk</td><td>Enterprise SIEM, ad-hoc analytics</td><td>Workflow engine driving Jira/SF to closure; signed collection on endpoints you can't reach</td><td>Security event correlation (SIEM)</td></tr>
+        <tr><td class="hl">Datadog / NR</td><td>Live APM + observability</td><td>Forensics on locked-down endpoints — batch, async, partial uploads</td><td>Live services you operate with always-on agents</td></tr>
+        <tr><td class="hl">Grafana Loki</td><td>Cheap log storage for SREs</td><td>Customer-visible playbooks + ITSM integration + diagnostic agents</td><td>K8s logs at low $/GB; no customer-facing UI needed</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><strong>Positioning:</strong> Every piece exists somewhere — bucketing (Sentry), search (ELK), ticketing (Jira), workflow (Splunk SOAR). The <strong>novelty is the composition</strong>: desktop-aware ingest + signed collection + customer playbook + idempotent ITSM.</div>
+  </div>
+</section>
+
+<!-- 18 WHAT WE BORROWED -->
+<section class="slide" data-title="Borrowed ideas">
+  <div class="s-header">
+    <span class="s-tag">Standing on shoulders</span>
+    <div class="s-title">What we borrowed &amp; what's novel</div>
+  </div>
+  <div class="s-body">
+    <div class="split split-50-50">
+      <div class="card top-b">
+        <h3>Borrowed (proven patterns)</h3>
+        <ul>
+          <li><strong>Sentry:</strong> <code>error_id</code>, idempotency key, fingerprint model (server-curated)</li>
+          <li><strong>ELK:</strong> Per-tenant index, OpenSearch analyst timeline</li>
+          <li><strong>Splunk:</strong> Knowledge objects → Playbook / evidence_template / source_map</li>
+          <li><strong>Datadog:</strong> Alert + ticket + dashboard in one product</li>
+          <li><strong>Loki:</strong> S3 as system of record, cheap indexes on top</li>
+        </ul>
+      </div>
+      <div class="card top-t">
+        <h3>Novel (this portal only)</h3>
+        <ul>
+          <li><strong>Dual ingest</strong> — Lane A + B → one Issue catalog</li>
+          <li><strong>CollectionManifest</strong> — structured, Ed25519-signed evidence request</li>
+          <li><strong>Version policy</strong> — actionable / pending / regression / closed matrix</li>
+          <li><strong>Spawn-only client</strong> — lightweight lib, collector authenticates via device token</li>
+          <li><strong>Caller-binary identity</strong> — per-product <code>commit_sha</code> via trigger file; correct in shared-collector setups</li>
+          <li><strong>Server-side <code>source_url</code> templates</strong> — per-tenant git host; no client redeploy on migration</li>
+          <li><strong>KB auto-demote</strong> — precision &lt; 0.6 → playbook suppressed</li>
+          <li><strong>Confidence gate</strong> — 0.70 threshold; never show wrong fix</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout"><strong>Honest gaps:</strong> Sentry beats us on crash dump symbolication. Our PII redaction is POC-level. No live APM — that's Datadog's job.</div>
+  </div>
+</section>
+
+<!-- 19 DESIGN PATTERNS -->
+<section class="slide" data-title="Design patterns">
+  <div class="s-header">
+    <span class="s-tag">Engineering depth</span>
+    <div class="s-title">Design patterns in the codebase</div>
+  </div>
+  <div class="s-body">
+    <div class="split split-50-50">
+      <table style="flex:1">
+        <thead><tr><th>Pattern</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td class="hl">BFF / Facade</td><td>UI talks to one API; 6 services behind <code>PortalFacade</code></td></tr>
+          <tr><td class="hl">Event-driven</td><td>Kafka choreographs stages; each worker scales independently</td></tr>
+          <tr><td class="hl">Strategy</td><td>Parsers + diagnostics swap by format or feature flag</td></tr>
+          <tr><td class="hl">Chain of Responsibility</td><td>Resolution tries rules before expensive AI</td></tr>
+          <tr><td class="hl">Repository + UoW</td><td>Case persistence isolated for tests &amp; tenant scoping</td></tr>
+          <tr><td class="hl">Adapter / Ports</td><td>KB starts as JSON; ITSM and Lane B are pluggable</td></tr>
+          <tr><td class="hl">Observer + SSE</td><td>Push resolution events to browser without polling</td></tr>
+          <tr><td class="hl">CQRS-lite</td><td>S3 + Kafka for writes; Postgres/OpenSearch for reads</td></tr>
+        </tbody>
+      </table>
+      <div style="display:flex;flex-direction:column;gap:.7rem;min-height:0">
+        <div class="card top-v" style="flex:1">
+          <h3>Key principle</h3>
+          <p style="font-size:clamp(1rem,1.7vw,1.2rem)"><strong>AI is a strategy implementation</strong>, not the architecture center. Deterministic rules handle the common path. LLM is reserved for unknowns &amp; falls back to templates when offline.</p>
+        </div>
+        <div class="card top-o" style="flex:1">
+          <h3>Latency targets</h3>
+          <ul>
+            <li>Known issue (Lane B): <strong>2–4 s</strong> end-to-end</li>
+            <li>Unknown + LLM diagnostic: <strong>2–8 s</strong></li>
+            <li>Template fallback (LLM offline): <strong>&lt; 1 s</strong></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 20 TALKING POINTS -->
+<section class="slide" data-title="Talking points">
+  <div class="s-header">
+    <span class="s-tag">Talking points</span>
+    <div class="s-title">Key differentiators</div>
+  </div>
+  <div class="s-body">
+    <div class="mermaid-wrap">
+      <pre class="mermaid">
+mindmap
+  root((Portal))
+    Dual Ingest
+      Lane A log streaming
+      Lane B client error_id
+      Merged on same Issue catalog
+    Three-tier Resolution
+      Tier 1 deterministic rules
+      Tier 2 kNN similarity
+      Tier 3 AI diagnostic agents
+    Enterprise Grade
+      Version policy prevents false calm
+      Signed reverse-payload collection
+      Server-assigned case_id + throttle
+      Bidirectional Jira and SF
+      </pre>
+      <div class="fallback">Portal → Dual Ingest (Lane A + B) | Three-tier Resolution (rules → kNN → AI) | Enterprise (version policy, reverse-payload, case_id, ITSM)</div>
+    </div>
+    <div class="pills">
+      <span class="pill">Explores problem deeply</span>
+      <span class="pill">Novel dual-lane + reverse-payload</span>
+      <span class="pill">Complete lifecycle</span>
+      <span class="pill">Production-minded</span>
+    </div>
+  </div>
+</section>
+
+<!-- 21 THANK YOU -->
+<section class="slide title" data-title="Thank you">
+  <div class="s-header"><span class="s-tag">Q&amp;A</span></div>
+  <div class="s-body">
+    <div class="s-title">Thank you</div>
+    <div class="accent-bar"></div>
+    <p class="s-sub">Log Analytics &amp; Resolution Portal</p>
+    <p class="s-sub" style="font-size:1rem;margin-top:.5rem"><code>docs/architecture/00-index.md</code> · <code>problem-statement.txt</code></p>
+  </div>
+</section>
+
+</div>
+
+<div id="controls">
+  <div class="nav-g"><button class="nb nb-t" id="bh">Home</button><button class="nb nb-a" id="bp">‹</button></div>
+  <div id="pbar-w"><div id="pbar"></div></div>
+  <span id="sctr">1 / 21</span>
+  <div class="nav-g"><button class="nb nb-a" id="bn">›</button><button class="nb nb-t" id="be">End</button></div>
+</div>
+
+<script type="module">
+  // Load Mermaid with fallback
+  let mermaidLoaded = false;
+  try {
+    const m = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs");
+    const mermaid = m.default;
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "loose",
+      theme: "base",
+      fontFamily: "Inter, system-ui, sans-serif",
+      themeVariables: {
+        fontSize: "15px",
+        primaryColor: "#dbeafe", primaryTextColor: "#0f172a", primaryBorderColor: "#2563eb",
+        secondaryColor: "#ccfbf1", secondaryTextColor: "#0f172a", secondaryBorderColor: "#0d9488",
+        tertiaryColor: "#ffedd5", tertiaryTextColor: "#0f172a", tertiaryBorderColor: "#ea580c",
+        lineColor: "#64748b", textColor: "#334155",
+        mainBkg: "#ffffff", nodeBorder: "#94a3b8",
+        clusterBkg: "#f8fafc", clusterBorder: "#cbd5e1",
+        edgeLabelBackground: "#ffffff",
+        noteBkgColor: "#ede9fe", noteBorderColor: "#c4b5fd", noteTextColor: "#334155",
+        actorBkg: "#dbeafe", actorBorder: "#2563eb", actorTextColor: "#0f172a",
+        signalColor: "#334155", signalTextColor: "#334155",
+      },
+      flowchart: { curve: "basis", padding: 16, htmlLabels: true, nodeSpacing: 40, rankSpacing: 50 },
+      sequence: { diagramMarginX: 20, diagramMarginY: 16, actorMargin: 60, noteMargin: 10, messageMargin: 30 },
+    });
+    window._mermaid = mermaid;
+    mermaidLoaded = true;
+  } catch (e) {
+    console.warn("Mermaid CDN failed:", e);
+  }
+
+  const slides = [...document.querySelectorAll(".slide")], total = slides.length;
+  let cur = 0;
+  const rendered = new Set();
+  let mermaidCounter = 0;
+
+  async function renderMermaid(slide) {
+    if (!mermaidLoaded) {
+      slide.querySelectorAll(".mermaid-wrap").forEach(w => w.classList.add("failed"));
+      return;
+    }
+    const wraps = slide.querySelectorAll(".mermaid-wrap");
+    for (const wrap of wraps) {
+      const node = wrap.querySelector("pre.mermaid");
+      if (!node) continue;
+      const key = node.id || node.textContent.trim().slice(0, 80);
+      if (rendered.has(key)) continue;
+      const graphDef = node.textContent.trim();
+      const id = `mermaid-svg-${mermaidCounter++}`;
+      try {
+        const { svg } = await window._mermaid.render(id, graphDef);
+        node.innerHTML = svg;
+        node.classList.remove("mermaid");
+        rendered.add(key);
+      } catch (e) {
+        console.warn("Mermaid render error:", e);
+        wrap.classList.add("failed");
+        rendered.add(key);
+      }
+    }
+  }
+
+  const $ = id => document.getElementById(id);
+  const bh=$("bh"),bp=$("bp"),bn=$("bn"),be=$("be"),sctr=$("sctr"),pbar=$("pbar"),help=$("help");
+
+  async function go(i) {
+    if (i < 0 || i >= total) return;
+    slides.forEach((s, j) => { s.classList.remove("active"); if (j === i) s.classList.add("active"); });
+    cur = i;
+    sctr.textContent = `${cur + 1} / ${total}`;
+    pbar.style.width = `${(cur + 1) / total * 100}%`;
+    bh.disabled = bp.disabled = cur === 0;
+    bn.disabled = be.disabled = cur === total - 1;
+    document.title = `${slides[cur].dataset.title || "Slide"} — Log Analytics Portal`;
+    history.replaceState(null, "", `#${cur + 1}`);
+    await renderMermaid(slides[cur]);
+  }
+
+  bh.onclick = () => go(0); be.onclick = () => go(total - 1);
+  bp.onclick = () => go(cur - 1); bn.onclick = () => go(cur + 1);
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); go(cur + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(cur - 1); }
+    else if (e.key === "Home") { e.preventDefault(); go(0); }
+    else if (e.key === "End") { e.preventDefault(); go(total - 1); }
+    else if (e.key === "f" || e.key === "F") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
+  });
+
+  let tx = 0;
+  document.addEventListener("touchstart", e => { tx = e.changedTouches[0].screenX; }, { passive: true });
+  document.addEventListener("touchend", e => { const d = e.changedTouches[0].screenX - tx; if (Math.abs(d) > 50)(d < 0 ? go(cur + 1) : go(cur - 1)); }, { passive: true });
+
+  const h = parseInt(location.hash.replace("#", ""), 10);
+  go(h >= 1 && h <= total ? h - 1 : 0);
+
+  let seen = false;
+  const hh = () => { if (!seen) { help.style.opacity = "0"; seen = true; } };
+  [bh, bp, bn, be].forEach(b => b.addEventListener("click", hh));
+  document.addEventListener("keydown", hh, { once: true });
+</script>
+</body>
+</html>

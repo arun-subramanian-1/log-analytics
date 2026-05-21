@@ -1,0 +1,32 @@
+[
+  {
+    "playbook_id": "pb-auth-timeout",
+    "signature_hash": "auth_timeout_sig",
+    "error_codes": ["AUTH_TIMEOUT"],
+    "modules": ["AuthService"],
+    "title": "Authentication timeout — renew credentials",
+    "root_cause": "Token validation against identity provider exceeded the configured timeout, often due to network latency or expired certificates.",
+    "steps": [
+      {"order": 1, "title": "Verify network connectivity", "description": "Ensure the endpoint can reach the identity provider on port 443."},
+      {"order": 2, "title": "Refresh credentials", "description": "Run the in-app credential refresh from Settings > Account."},
+      {"order": 3, "title": "Check certificate expiry", "description": "Validate that machine and service certificates have not expired."}
+    ],
+    "estimated_minutes": 10,
+    "tags": ["auth", "network"]
+  },
+  {
+    "playbook_id": "pb-db-connection",
+    "signature_hash": "db_conn_sig",
+    "error_codes": ["DB_CONN_REFUSED"],
+    "client_error_ids": ["DB_CONN.REFUSED.V1"],
+    "modules": ["DataLayer"],
+    "title": "Database connection refused",
+    "root_cause": "Application cannot reach the configured database endpoint.",
+    "steps": [
+      {"order": 1, "title": "Confirm VPN", "description": "Connect to corporate VPN if required."},
+      {"order": 2, "title": "Validate connection string", "description": "Check config.xml for correct host and port."}
+    ],
+    "estimated_minutes": 15,
+    "tags": ["database"]
+  }
+]

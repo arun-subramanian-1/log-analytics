@@ -1,0 +1,13 @@
+{
+  "ingestion_url": "http://mac-studio.local:8001",
+  "tenant_id": "default-tenant",
+  "case_id": "",
+  "spawn_collector": true,
+  "enable_spool": true,
+  "spool_dir": "",
+  "os_log_last": "2m",
+  "os_log_fixture": "",
+  "device_cache_path": "",
+  "collector_bin": "",
+  "reverse_payload_ed25519_public_key": ""
+}

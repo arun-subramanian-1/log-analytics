@@ -1,0 +1,15 @@
+{
+  "$comment": "Install-time profile loaded by the log-collector process.",
+  "product_id": "portal product identifier",
+  "version": "semver major.minor.patch",
+  "build_number": "build id",
+  "sku": "license tier",
+  "license_id": "entitlement id",
+  "install_id": "unique install uuid",
+  "os": "macos | windows",
+  "os_version": "OS version string",
+  "layout": "desktop | vdi",
+  "release_channel": "stable | beta",
+  "environment": "prod | staging",
+  "agent_version": "log-collector / portal-agent version"
+}

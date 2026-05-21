@@ -1,0 +1,10 @@
+# Maps ClientContext.product → Jira project key (Cloud).
+- match:
+    product: "log-insights"
+  project_key: "EAR"
+- match:
+    product: "enterprise-workspace"
+  project_key: "EAR"
+- match:
+    product: "*"
+  project_key: "EAR"

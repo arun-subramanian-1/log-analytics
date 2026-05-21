@@ -1,0 +1,3 @@
+# Per-service log files (app.log) — keep directory, ignore contents
+*
+!.gitignore

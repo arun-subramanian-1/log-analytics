@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://portal.example/schemas/normalized-event.json",
+  "title": "NormalizedEvent",
+  "type": "object",
+  "required": ["event_id", "batch_id", "case_id", "tenant_id", "timestamp", "level", "message"],
+  "properties": {
+    "event_id": { "type": "string" },
+    "batch_id": { "type": "string" },
+    "case_id": { "type": "string" },
+    "tenant_id": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "level": { "type": "string", "enum": ["DEBUG", "INFO", "WARN", "ERROR", "FATAL"] },
+    "component": { "type": "string" },
+    "message": { "type": "string" },
+    "error_code": { "type": "string" },
+    "module": { "type": "string" },
+    "source_file": { "type": "string" },
+    "source_line": { "type": "integer" },
+    "structured_fields": { "type": "object", "additionalProperties": true },
+    "raw_pointer": { "type": "string" }
+  },
+  "additionalProperties": false
+}

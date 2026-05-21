@@ -1,0 +1,15 @@
+# Optional: run Ollama in Docker alongside the stack
+# Usage: docker compose -f docker-compose.yml -f docker-compose.ollama.yml up -d
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: portal-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    # Pull a model after start: docker exec portal-ollama ollama pull llama3.2
+
+volumes:
+  ollama_data:

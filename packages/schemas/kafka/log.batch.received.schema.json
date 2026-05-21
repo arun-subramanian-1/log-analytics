@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LogBatchReceivedEvent",
+  "type": "object",
+  "required": ["event_type", "batch", "tenant_id"],
+  "properties": {
+    "event_type": { "const": "log.batch.received" },
+    "tenant_id": { "type": "string" },
+    "emitted_at": { "type": "string", "format": "date-time" },
+    "batch": {
+      "type": "object",
+      "required": ["batch_id", "case_id", "tenant_id", "log_types", "s3_uri", "checksum"],
+      "properties": {
+        "batch_id": { "type": "string" },
+        "case_id": { "type": "string" },
+        "tenant_id": { "type": "string" },
+        "device_id": { "type": "string" },
+        "log_types": { "type": "array", "items": { "type": "string" } },
+        "s3_uri": { "type": "string" },
+        "checksum": { "type": "string" },
+        "app_version": { "type": "string" },
+        "received_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

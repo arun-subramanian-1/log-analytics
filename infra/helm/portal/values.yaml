@@ -1,0 +1,75 @@
+global:
+  namespace: portal-prod
+  imageRegistry: ""
+  imageTag: "0.1.0"
+
+ingress:
+  enabled: true
+  className: alb
+  host: portal.example.com
+
+services:
+  bff:
+    enabled: true
+    replicas: 2
+    port: 8000
+  ingestion:
+    enabled: true
+    replicas: 2
+    port: 8001
+  caseManagement:
+    enabled: true
+    replicas: 2
+    port: 8002
+  knowledgeBase:
+    enabled: true
+    replicas: 1
+    port: 8003
+  resolution:
+    enabled: true
+    replicas: 1
+    port: 8004
+  diagnostic:
+    enabled: true
+    replicas: 1
+    port: 8005
+  notification:
+    enabled: true
+    replicas: 1
+    port: 8006
+  authAdapter:
+    enabled: true
+    replicas: 1
+    port: 8010
+
+workers:
+  parser:
+    enabled: true
+    keda:
+      enabled: true
+      minReplicas: 1
+      maxReplicas: 10
+      lagThreshold: "100"
+  correlation:
+    enabled: true
+    keda:
+      enabled: true
+  resolution:
+    enabled: true
+    keda:
+      enabled: true
+  diagnostic:
+    enabled: true
+    keda:
+      enabled: true
+
+externalSecrets:
+  enabled: true
+  secretStore: aws-secrets-manager
+
+env:
+  KAFKA_BOOTSTRAP_SERVERS: ""
+  DATABASE_URL: ""
+  REDIS_URL: ""
+  OPENSEARCH_URL: ""
+  BEDROCK_ENABLED: "true"

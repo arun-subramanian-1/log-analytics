@@ -1,0 +1,14 @@
+{
+  "product_id": "enterprise-workspace",
+  "version": "1.4.2",
+  "build_number": "4821",
+  "sku": "enterprise",
+  "license_id": "LIC-TEST",
+  "install_id": "install-test",
+  "os": "macos",
+  "os_version": "14.0",
+  "layout": "desktop",
+  "release_channel": "stable",
+  "environment": "prod",
+  "agent_version": "0.2.0"
+}

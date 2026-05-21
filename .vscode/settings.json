@@ -1,0 +1,14 @@
+{
+  "files.associations": {
+    "cstdlib": "cpp",
+    "memory": "cpp",
+    "sstream": "cpp",
+    "chrono": "cpp",
+    "iomanip": "cpp",
+    "fstream": "cpp",
+    "iostream": "cpp",
+    "string": "cpp",
+    "vector": "cpp",
+    "utility": "cpp"
+  }
+}

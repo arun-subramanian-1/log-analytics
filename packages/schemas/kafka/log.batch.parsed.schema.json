@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LogBatchParsedEvent",
+  "type": "object",
+  "required": ["event_type", "batch_id", "case_id", "tenant_id", "events", "event_count"],
+  "properties": {
+    "event_type": { "const": "log.batch.parsed" },
+    "batch_id": { "type": "string" },
+    "case_id": { "type": "string" },
+    "tenant_id": { "type": "string" },
+    "event_count": { "type": "integer" },
+    "events": { "type": "array", "items": { "$ref": "../normalized-event.schema.json" } }
+  }
+}

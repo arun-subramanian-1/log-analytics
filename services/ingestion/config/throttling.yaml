@@ -1,0 +1,16 @@
+# Throttling rules — first matching rule wins (most specific rules should be listed first).
+- match:
+    product: "log-insights"
+    version: "*"
+    error_id: "DB_CONN.REFUSED.V1"
+  cap_per_hour: 10
+- match:
+    product: "enterprise-workspace"
+    version: "*"
+    error_id: "AUTH_TIMEOUT.LOGIN.V1"
+  cap_per_hour: 500
+- match:
+    product: "*"
+    version: "*"
+    error_id: "*"
+  cap_per_hour: 100

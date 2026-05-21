@@ -1,0 +1,32 @@
+# Source-URL templates — per (tenant, product) — server-side config.
+#
+# The client never sends the template; it only sends commit_sha (of the product
+# binary that invoked REPORT_ERROR) plus the callsite (file, line) inside the
+# error report. The portal renders the URL on the server, where the template
+# can be changed without redeploying any client binary.
+#
+# Most-specific match wins:
+#   tenant = "*"  matches any tenant
+#   product = "*" matches any product
+# Both are glob patterns (fnmatch).
+
+- match:
+    tenant: "acme-corp"
+    product: "*"
+  template: "https://bitbucket.acme.internal/projects/PORTAL/repos/{product}/browse/{path}?at={commit_sha}#{line}"
+
+- match:
+    tenant: "*"
+    product: "workspace-desktop"
+  template: "https://git.example.com/workspace-desktop/blob/{commit_sha}/{path}#L{line}"
+
+- match:
+    tenant: "*"
+    product: "insights-desktop"
+  template: "https://git.example.com/insights-desktop/blob/{commit_sha}/{path}#L{line}"
+
+# Default fallback.
+- match:
+    tenant: "*"
+    product: "*"
+  template: "https://git.example.com/{product}/blob/{commit_sha}/{path}#L{line}"

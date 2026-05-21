@@ -1,0 +1,9 @@
+# Maps (product, error_id) to manifest_id served at GET /api/v1/reverse-payload-manifests/{id}
+- match:
+    product: "log-insights"
+    error_id: "DB_CONN.REFUSED.V1"
+  manifest_id: "db-conn-refused-v1"
+- match:
+    product: "enterprise-workspace"
+    error_id: "AUTH_TIMEOUT.LOGIN.V1"
+  manifest_id: "auth-timeout-v1"

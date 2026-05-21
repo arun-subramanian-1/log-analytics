@@ -1,0 +1,6 @@
+# Commands embedded in signed manifests (Ed25519 private key required in env).
+db-conn-refused-v1:
+  - "uname -a"
+auth-timeout-v1:
+  - "uname -a"
+  - "df -h"

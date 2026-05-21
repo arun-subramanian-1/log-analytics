@@ -1,0 +1,3 @@
+portal-shared @ file:../../packages/shared-python
+opensearch-py>=2.4
+httpx>=0.27

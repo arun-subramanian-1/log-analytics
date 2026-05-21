@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.portal.agent</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Library/Application Support/PortalAgent/portal-agent</string>
+    <string>poll</string>
+    <string>--device-id</string>
+    <string>DEVICE_ID</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <true/>
+</dict>
+</plist>

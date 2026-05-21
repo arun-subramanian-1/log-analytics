@@ -1,0 +1,5 @@
+apiVersion: v2
+name: portal-service
+description: Reusable chart for portal microservices
+type: application
+version: 0.1.0

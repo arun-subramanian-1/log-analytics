@@ -1,0 +1,18 @@
+[
+  {
+    "family": "auth",
+    "error_codes": ["AUTH_TIMEOUT"],
+    "items": [
+      {"type": "file", "path_glob": "%ProgramData%/MyApp/config.xml", "reason": "Contains auth endpoint and timeout settings", "priority": 1},
+      {"type": "log", "channel": "Application", "provider": "MyApp.Auth", "hours": 24, "reason": "Extended auth trace logs", "priority": 2}
+    ]
+  },
+  {
+    "family": "database",
+    "error_codes": ["DB_CONN_REFUSED"],
+    "items": [
+      {"type": "file", "path_glob": "%ProgramData%/MyApp/config.xml", "reason": "Database connection configuration", "priority": 1},
+      {"type": "env", "env_var": "DATABASE_URL", "reason": "Runtime database override", "priority": 2}
+    ]
+  }
+]

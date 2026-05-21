@@ -1,0 +1,31 @@
+replicaCount: 1
+image:
+  repository: portal/service
+  tag: "0.1.0"
+service:
+  port: 8000
+serviceAccount:
+  name: portal-pod
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+ingress:
+  enabled: false
+  host: portal.example.com
+keda:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  lagThreshold: "100"
+  kafkaBootstrapServers: ""
+  consumerGroup: ""
+  topic: ""
+externalSecrets:
+  enabled: true
+externalSecretName: portal-secrets
+secretStoreName: aws-secrets-manager
+awsSecretName: log-analytics-portal/prod

@@ -1,0 +1,9 @@
+Scenario: Our business-critical desktop application runs across enterprise Windows and macOS endpoints, where direct customer access for real-time troubleshooting is highly restricted. To scale support, we need to design a Log Analytics & Resolution Portal that ingests and parses continuous log streams (raw text, Windows Event Logs, macOS Unified Logs) sent by customers or support agents, mapping them back to our application's source logic.
+
+The Challenge: How would you architect this portal to automate the troubleshooting lifecycle? Explain how the system will analyze log patterns to provide customers with immediate, actionable self-service resolutions for known issues. Additionally, if the log indicates an unknown or ambiguous failure, how would you design a smart diagnostic mechanism that automatically determines exactly what is missing and generates a targeted request for specific telemetry, configuration files, or state data?
+
+You'd be judged on
+Ability to explore the problem statement
+Creativity/Novelty in approach
+System design
+Completion of the solution
