@@ -5,7 +5,7 @@ const navItems = [
   { to: "/", end: true, label: "Dashboard", icon: "dashboard" },
   { to: "/cases", label: "Cases", icon: "cases" },
   { to: "/upload", label: "Upload", icon: "upload" },
-  { to: "/devices", label: "Devices", icon: "devices" },
+  { to: "/devices", label: "Events & Devices", icon: "devices" },
   { to: "/playbooks", label: "Playbooks", icon: "playbooks" },
 ] as const;
 

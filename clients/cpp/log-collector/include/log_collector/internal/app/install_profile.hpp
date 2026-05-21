@@ -24,6 +24,7 @@ struct InstallProfile {
   std::string sku;
   std::string license_id;
   std::string install_id;
+  std::string device_id;  // installer-generated UUID; populated into ClientContext.device_id
   std::string os;
   std::string os_version;
   std::string layout = "desktop";

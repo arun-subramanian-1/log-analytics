@@ -26,6 +26,7 @@ identity (tenant, license, OS, …).
   "sku": "enterprise",
   "license_id": "LIC-TEST",
   "install_id": "install-test",
+  "device_id": "11111111-2222-3333-4444-555555555555",
   "os": "macos",
   "os_version": "14.0",
   "layout": "desktop",
@@ -40,6 +41,7 @@ Per-build product identity is supplied separately by the product app — see
 
 | Field | Source | Travels via |
 |-------|--------|-------------|
+| `device_id` | Installer-generated UUID in profile JSON | `ClientContext.device_id` on every Lane B / batch upload |
 | `commit_sha`, `build_hash`, caller `product_id`, caller `version` | Product app's `target_compile_definitions PORTAL_PRODUCT_*` + `log_collector_lib::init(ProductIdentity{...})` | Trigger file `caller_*` fields |
 | `source_url_template` | `services/ingestion/config/source_url_templates.yaml` (per tenant + product) | Server renders `source_url` in the `POST /api/v1/errors` response |
 
@@ -62,6 +64,8 @@ int main() {
   log_collector_lib::init({PORTAL_PRODUCT_ID, PORTAL_PRODUCT_VERSION,
                           PORTAL_PRODUCT_COMMIT_SHA, PORTAL_PRODUCT_BUILD_HASH});
   REPORT_ERROR("AUTH_TIMEOUT.LOGIN.V1", "Token validation timed out");
+  // User clicked "Report a problem" — no exception required:
+  REPORT_USER_ISSUE("login_slow", "Login takes more than 5 seconds");
 }
 ```
 

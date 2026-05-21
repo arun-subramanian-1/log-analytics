@@ -2,13 +2,17 @@
 
 #include "log_collector/internal/app/app_config.hpp"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <fstream>
+#include <iomanip>
 #include <random>
 #include <sstream>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <vector>
 
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -19,6 +23,7 @@ namespace {
 
 SpawnHook g_spawn_hook;
 ProductIdentity g_identity;
+std::vector<std::string> g_app_log_buffer;
 
 std::string severity_string(Severity s) {
   switch (s) {
@@ -133,8 +138,38 @@ bool spawn_collector_enabled() {
   return log_collector::app::AppConfigLoader::current().spawn_collector;
 }
 
+std::string iso_timestamp_now() {
+  using clock = std::chrono::system_clock;
+  auto t = clock::to_time_t(clock::now());
+  std::tm tm{};
+#if defined(_WIN32)
+  gmtime_s(&tm, &t);
+#else
+  gmtime_r(&t, &tm);
+#endif
+  std::ostringstream os;
+  os << std::put_time(&tm, "%Y-%m-%dT%H:%M:%SZ");
+  return os.str();
+}
+
+std::string escape_trigger_value(const std::string& s) {
+  std::string out;
+  for (char c : s) {
+    if (c == '\n')
+      out += "\\n";
+    else if (c == '\r')
+      out += "\\r";
+    else if (c == '\\')
+      out += "\\\\";
+    else
+      out += c;
+  }
+  return out;
+}
+
 std::string write_trigger_file(Severity severity, const std::string& error_id, const char* file,
-                               int line, const char* func, const std::string& message) {
+                               int line, const char* func, const std::string& message,
+                               const std::vector<std::string>& app_log_lines) {
   char tmpl[] = "/tmp/portal_trigger_XXXXXX";
   int fd = mkstemp(tmpl);
   if (fd < 0) return "";
@@ -156,6 +191,9 @@ std::string write_trigger_file(Severity severity, const std::string& error_id, c
        << "caller_build_hash=" << g_identity.build_hash << "\n"
        << "profile_env_hint=portal-collector-profile.json\n"
        << "app_config_hint=app.config.json\n";
+  for (const std::string& log_line : app_log_lines) {
+    body << "app_log_line=" << escape_trigger_value(log_line) << "\n";
+  }
 
   std::ofstream out(tmpl);
   out << body.str();
@@ -194,9 +232,27 @@ SpawnResult default_spawn(const std::string& collector_bin, const std::string& t
 #endif
 }
 
+void log_app_info(const char* module, const std::string& message) {
+  std::ostringstream line;
+  line << iso_timestamp_now() << " [" << (module ? module : "app") << "] " << message;
+  g_app_log_buffer.push_back(line.str());
+  std::fprintf(stderr, "[INFO][%s] %s\n", module ? module : "app", message.c_str());
+}
+
+void clear_app_log_buffer() { g_app_log_buffer.clear(); }
+
 void dispatch(Severity severity, const std::string& error_id, const char* file, int line,
               const char* func, const std::string& message) {
-  const std::string trigger = write_trigger_file(severity, error_id, file, line, func, message);
+  if (severity == Severity::Info) {
+    log_app_info("dispatch", message);
+    return;
+  }
+
+  std::vector<std::string> app_logs = g_app_log_buffer;
+  g_app_log_buffer.clear();
+
+  const std::string trigger =
+      write_trigger_file(severity, error_id, file, line, func, message, app_logs);
   if (trigger.empty()) return;
 
   copy_trigger_to_spool(trigger);

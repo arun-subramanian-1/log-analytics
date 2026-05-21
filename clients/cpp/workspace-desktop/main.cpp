@@ -22,7 +22,7 @@ int main() {
 
   LOG_INFO("Bootstrap", "Enterprise Workspace started");
   LOG_INFO("AuthService", "User session opened");
-  REPORT_ERROR("AUTH_TIMEOUT.LOGIN.V1", "Token validation timed out");
+  REPORT_ERROR("AUTH_TIMEOUT.LOGIN.V2", "Token validation timed out");
   std::cout << "workspace-desktop scenario dispatched to log-collector\n";
   return 0;
 }

@@ -69,7 +69,45 @@ services:
       SERVICES: s3,secretsmanager
       DEFAULT_REGION: us-east-1
     volumes:
-      - ./scripts/localstack-init.sh:/etc/localstack/init/ready.d/init.sh
+      # Mount bootstrap/ dir (not single files) — avoids Docker ghost directories when a
+      # prior file bind-mount created scripts/localstack-init.sh as an empty folder.
+      - ./scripts/bootstrap:/etc/localstack/init/ready.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:4566/_localstack/health >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # One-off: create portal S3 buckets after LocalStack is healthy (idempotent).
+  # compose-up.sh runs: docker compose run --rm localstack-buckets
+  # Manual: docker compose -f docker-compose.yml run --rm localstack-buckets
+  localstack-buckets:
+    image: amazon/aws-cli:2.15.49
+    restart: "no"
+    depends_on:
+      localstack:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://localstack:4566
+    # Inline bootstrap — no bind-mount of a single script file (Docker Desktop / remote
+    # Docker can leave scripts/ensure-localstack-s3.sh as an empty directory).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        ENDPOINT="$${AWS_ENDPOINT_URL:-http://localstack:4566}"
+        for bucket in portal-raw-logs portal-artifacts portal-source-maps portal-agent-packages; do
+          if aws --endpoint-url="$$ENDPOINT" s3api head-bucket --bucket "$$bucket" >/dev/null 2>&1; then
+            echo "ok: s3://$$bucket"
+          else
+            aws --endpoint-url="$$ENDPOINT" s3 mb "s3://$$bucket"
+            echo "created: s3://$$bucket"
+          fi
+        done
 
   opensearch:
     image: opensearchproject/opensearch:2.11.1
@@ -98,7 +136,7 @@ services:
         condition: service_healthy
 
   # Web UI to browse S3 buckets/objects on LocalStack (raw logs, artifacts).
-  # http://localhost:8334 — buckets are pre-created by scripts/localstack-init.sh.
+  # http://localhost:8334 — buckets pre-created by localstack-buckets one-off + bootstrap/01-s3-buckets.sh
   s3manager:
     image: cloudlena/s3manager:latest
     environment:

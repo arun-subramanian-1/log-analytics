@@ -20,8 +20,9 @@ std::string load_cached_device_id();
 void save_cached_device_id(const std::string& device_id);
 
 /**
- * Ensure device_id is registered with ingestion (POST /api/v1/agent/register).
- * Uses cache when present; registers on miss.
+ * Optional fleet-metadata helper (Rust agent / legacy POC).
+ * Fleet upsert uses installer `device_id` from the install profile (not hostname).
+ * When used: POST /api/v1/agent/register upserts hostname/os — does not mint UUIDs.
  */
 DeviceRegisterResult ensure_device_registered(const std::string& ingestion_url,
                                               const std::string& tenant_id,

@@ -9,6 +9,13 @@
     version: "*"
     error_id: "AUTH_TIMEOUT.LOGIN.V1"
   cap_per_hour: 500
+# User-reported issues — rare per device, low cap protects against
+# a stuck "Send Report" button becoming a DoS.
+- match:
+    product: "*"
+    version: "*"
+    error_id: "user.reported.*"
+  cap_per_hour: 20
 - match:
     product: "*"
     version: "*"

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace log_collector {
 namespace app {
@@ -30,6 +31,9 @@ struct TriggerEvent {
   std::string caller_version;
   std::string caller_commit_sha;
   std::string caller_build_hash;
+
+  /** Lane A app log lines buffered in the product process before this report. */
+  std::vector<std::string> app_log_lines;
 
   static bool load_from_file(const std::string& path, TriggerEvent& out);
 };

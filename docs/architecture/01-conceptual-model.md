@@ -103,6 +103,8 @@ If a curator wants to record their best guess at when the bug was introduced, th
 | Primary input | Raw / EVTX / unified log files | JSON envelope + attachments |
 | Bucket ID | `FailureSignature.signature_hash` | `error_id` from client |
 | Trust | Server infers from logs | Client declares; logs validate context |
+| Upload vs processing | Upload returns after S3 + Kafka; parse/correlate offline | `POST /errors` is synchronous for case + throttle; logs optional async |
+| Typical time to resolution | ~2–8 s (worker pipeline) | Sub-second on error declare |
 | Best for | Legacy builds, OS-level failures | Instrumented desktop/service apps |
 
 ---

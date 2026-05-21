@@ -1,5 +1,26 @@
 # Docker: build and run the portal
 
+## One-page cheat sheet
+
+**Always use both compose files:** `-f docker-compose.yml -f docker-compose.apps.yml`  
+(`docker-compose.apps.yml` alone fails — it references `kafka`, `postgres`, etc. from the infra file.)
+
+| Goal | Command (from repo root) |
+|------|---------------------------|
+| **Full deploy** (infra + migrate + all apps) | `cd scripts/docker && ./compose-up.sh` |
+| **Migrations only** | `cd scripts/docker && ./migrate.sh` |
+| **Redeploy apps after code changes** | `cd scripts/docker && ./redeploy-apps.sh` |
+| **Rebuild one service** | `source scripts/docker/env.sh` then `docker compose -f docker-compose.yml -f docker-compose.apps.yml up -d --build <service>` |
+| **Stop everything** | `cd scripts/docker && ./compose-down.sh` |
+
+Remote Docker: `cd scripts/docker`, copy `remote.env.example` → `remote.env`, then the same scripts (they load your context via `lib.sh`).
+
+**Why did `run … alembic` start uvicorn and hang?** Old images always run `portal-entrypoint.sh` → uvicorn. `migrate.sh` uses `--entrypoint alembic` so migrations finish without that hang. If a run is stuck on uvicorn logs, press **Ctrl+C**, pull latest scripts, and run `./migrate.sh` again.
+
+**Web UI** is not in Docker: `cd apps/web && npm run dev` → http://localhost:5173
+
+---
+
 Two ways to run the stack:
 
 | | **Local Docker** | **Remote Docker** |
@@ -24,7 +45,16 @@ Both modes use the same compose files:
 | OpenSearch Dashboards | http://localhost:5601 | Normalized events written by the correlation worker (`events-{tenant}` indices). Discover view → KQL queries |
 | S3 Browser (`cloudlena/s3manager`) | http://localhost:8334 | LocalStack S3 buckets — `portal-raw-logs/<tenant>/raw/<case>/<batch>` and `portal-artifacts/` |
 
-LocalStack init runs automatically via `scripts/localstack-init.sh` (mounted into the LocalStack container) and pre-creates `portal-raw-logs`, `portal-artifacts`, `portal-source-maps`, `portal-agent-packages`.
+S3 buckets are created by the **`localstack-buckets`** one-off service (inline in `docker-compose.yml`). `compose-up.sh` runs this after infra starts. LocalStack also runs `scripts/bootstrap/01-s3-buckets.sh` on first boot via `ready.d`.
+
+**If you see** `ensure-localstack-s3.sh: is a directory` — Docker previously created empty folder stubs when bind-mounting script *files* that did not exist yet. `localstack-buckets` no longer bind-mounts those paths. On the Docker host, remove ghosts and restore files if you still need the standalone script:
+
+```bash
+rm -rf scripts/ensure-localstack-s3.sh scripts/localstack-init.sh
+git checkout -- scripts/ensure-localstack-s3.sh scripts/localstack-init.sh
+chmod +x scripts/ensure-localstack-s3.sh scripts/localstack-init.sh scripts/bootstrap/01-s3-buckets.sh
+docker compose -f docker-compose.yml run --rm localstack-buckets
+```
 
 ---
 
@@ -47,6 +77,9 @@ From the **repo root**:
 ```bash
 # 1) Infrastructure (Postgres, Kafka, Redis, OpenSearch, LocalStack)
 docker compose -f docker-compose.yml up -d
+
+# 1b) S3 buckets for raw logs / artifacts (idempotent one-off)
+docker compose -f docker-compose.yml run --rm localstack-buckets
 
 # 2) Wait for Postgres, then apps (builds images on first run)
 docker compose -f docker-compose.yml -f docker-compose.apps.yml up -d --build
@@ -219,6 +252,17 @@ Entrypoint scripts are **baked into images** (not bind-mounted); rebuild after c
 
 `docker compose logs ingestion` still works; file logs are easier to search across restarts.
 
+**Parser / correlation flow** (after rebuild `parser-worker` and `correlation-worker`):
+
+```bash
+docker --context mac-studio-remote compose -f docker-compose.yml -f docker-compose.apps.yml \
+  logs parser-worker --tail 50
+docker --context mac-studio-remote compose -f docker-compose.yml -f docker-compose.apps.yml \
+  logs correlation-worker --tail 50
+```
+
+Look for: `log.batch.received` → `published log.batch.parsed` → `log.batch.parsed` → `opensearch indexed` → `case status -> analyzing`.
+
 ### App containers exit immediately (`Exited (0)`)
 
 If `docker compose ps` shows only infra (postgres/kafka/…) but apps **Started** then disappear:
@@ -284,16 +328,10 @@ cd scripts/docker
 ./compose-up.sh
 ```
 
-**4. DB migrations** (after schema changes; does not require case-management to be running):
+**4. DB migrations** (after schema changes):
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.apps.yml run --rm --no-deps case-management python -c "
-from alembic.config import Config
-from alembic import command
-cfg = Config('alembic.ini')
-cfg.set_main_option('sqlalchemy.url', 'postgresql+asyncpg://portal:portal@postgres:5432/portal')
-command.upgrade(cfg, 'head')
-"
+cd scripts/docker && ./migrate.sh
 ```
 
 **5. Web UI (`apps/web`)** — not in Docker. On your laptop:

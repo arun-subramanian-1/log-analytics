@@ -63,6 +63,7 @@ ClientContext build_client_context(const InstallProfile& profile, const TriggerE
   ctx.sku = profile.sku;
   ctx.license_id = profile.license_id;
   ctx.install_id = profile.install_id;
+  ctx.device_id = profile.device_id;
   ctx.os = profile.os;
   ctx.os_version = profile.os_version;
   ctx.layout = profile.layout;

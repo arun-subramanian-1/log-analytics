@@ -4,7 +4,8 @@ namespace log_collector {
 namespace app {
 
 std::string extract_json_string(const std::string& json, const std::string& key) {
-  const std::string needle = "\"" + key + "\"";
+  // Require `"key":` so `"source_url"` does not match inside `"reverse_payload_url"`.
+  const std::string needle = "\"" + key + "\":";
   size_t pos = json.find(needle);
   if (pos == std::string::npos) {
     return "";

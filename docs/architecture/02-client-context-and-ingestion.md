@@ -26,7 +26,7 @@ Alias: clients may send `date` — normalized server-side to `event_time`.
 | `sku` | string | `enterprise` | Edition-specific issues, suppression scope |
 | `license_id` | string | `LIC-9f3a-…` | Entitlement, support tier, audit |
 | `install_id` | UUID | per-install stable ID | Cohort across upgrades |
-| `device_id` | string | agent-issued | Device fleet, command poll |
+| `device_id` | string | installer-generated UUID, persisted in install profile | Device fleet, command poll, throttle dimension, cross-lane case join |
 | `os` | enum | `windows`, `macos` | Parser hints, Asset mapping in SF |
 | `os_version` | string | `10.0.22631` | Environment matrix |
 | `arch` | string | `x64`, `arm64` | Platform-specific regressions |

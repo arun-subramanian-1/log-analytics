@@ -15,7 +15,7 @@ class AgentContext:
 
     case_id: str
     tenant_id: str
-    device_id: str = "unknown-device"
+    device_id: Optional[str] = None
     error_code: Optional[str] = None
     module: Optional[str] = None
     signature_summary: str = ""

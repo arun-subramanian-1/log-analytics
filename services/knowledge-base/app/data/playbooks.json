@@ -28,5 +28,43 @@
     ],
     "estimated_minutes": 15,
     "tags": ["database"]
+  },
+  {
+    "playbook_id": "pb-user-login-slow",
+    "client_error_ids": ["user.reported.login_slow"],
+    "title": "Login feels slow",
+    "root_cause": "Login latency above 3s is usually identity-provider RTT, expiring cached credentials, or a corporate proxy on the auth path.",
+    "steps": [
+      {"order": 1, "title": "Sign out and back in", "description": "Forces a clean token exchange and clears any stale cached credentials."},
+      {"order": 2, "title": "Test directly without VPN", "description": "If acceptable on guest network, the corporate proxy is the cause; raise with IT."},
+      {"order": 3, "title": "Send diagnostic logs", "description": "If still slow after the steps above, the app will collect a scoped diagnostic bundle automatically."}
+    ],
+    "estimated_minutes": 5,
+    "tags": ["user-reported", "auth", "performance"]
+  },
+  {
+    "playbook_id": "pb-user-save-failed",
+    "client_error_ids": ["user.reported.save_failed"],
+    "title": "Save did not appear to work",
+    "root_cause": "Most silent save failures are caused by an expired session, a read-only network share, or an in-flight sync conflict.",
+    "steps": [
+      {"order": 1, "title": "Retry from File menu", "description": "Use File > Save As to a local folder; if that succeeds, the original location is the problem."},
+      {"order": 2, "title": "Check session status", "description": "Open Settings > Account and confirm 'Signed in' — a silently expired session can swallow saves."},
+      {"order": 3, "title": "Send diagnostic logs", "description": "If save still fails locally, the app will collect a targeted bundle so support can inspect the write path."}
+    ],
+    "estimated_minutes": 5,
+    "tags": ["user-reported", "storage"]
+  },
+  {
+    "playbook_id": "pb-user-reported-other",
+    "client_error_ids": ["user.reported.other"],
+    "title": "We are collecting diagnostics for your report",
+    "root_cause": "Free-text user feedback without a matching symptom category. We collect a scoped log bundle so support can analyse it.",
+    "steps": [
+      {"order": 1, "title": "Keep using the app", "description": "Continue your workflow — log collection runs in a separate process and does not affect performance."},
+      {"order": 2, "title": "Watch for a follow-up", "description": "Support will reach out with a resolution or follow-up questions once the bundle is analysed."}
+    ],
+    "estimated_minutes": 1,
+    "tags": ["user-reported", "catch-all"]
   }
 ]

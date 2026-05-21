@@ -18,7 +18,10 @@ class Tenant(Base):
 
 
 class Device(Base):
+    """Fleet row keyed by installer device_id (devices.id). Hostname is metadata only."""
+
     __tablename__ = "devices"
+
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
     hostname: Mapped[Optional[str]] = mapped_column(String(255))
@@ -27,6 +30,23 @@ class Device(Base):
     agent_version: Mapped[Optional[str]] = mapped_column(String(32))
     app_version: Mapped[Optional[str]] = mapped_column(String(64))
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DeviceEvent(Base):
+    """One row per client publish (error declare, batch upload, etc.)."""
+
+    __tablename__ = "device_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id"))
+    device_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("devices.id"))
+    hostname: Mapped[Optional[str]] = mapped_column(String(255))
+    product: Mapped[Optional[str]] = mapped_column(String(128))
+    error_id: Mapped[Optional[str]] = mapped_column(String(256))
+    case_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("cases.id"))
+    event_type: Mapped[str] = mapped_column(String(64))
+    app_version: Mapped[Optional[str]] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

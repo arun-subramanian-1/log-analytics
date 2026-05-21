@@ -6,6 +6,7 @@
   "sku": "license tier",
   "license_id": "entitlement id",
   "install_id": "unique install uuid",
+  "device_id": "installer-generated device uuid; carried on every request as ClientContext.device_id",
   "os": "macos | windows",
   "os_version": "OS version string",
   "layout": "desktop | vdi",

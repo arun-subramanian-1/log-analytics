@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Optional
 
 import httpx
 
@@ -53,14 +53,16 @@ class DiagnosticAgentOrchestrator:
             return
         manifest = result.diagnostic.manifest
         ctx = result.context
+        coll_body: dict[str, Any] = {
+            "case_id": ctx.case_id,
+            "manifest": manifest.model_dump(mode="json"),
+        }
+        if ctx.device_id:
+            coll_body["device_id"] = ctx.device_id
         async with httpx.AsyncClient() as client:
             await client.post(
                 f"{self._settings.case_management_url}/api/v1/collection-requests",
-                json={
-                    "case_id": ctx.case_id,
-                    "device_id": ctx.device_id,
-                    "manifest": manifest.model_dump(mode="json"),
-                },
+                json=coll_body,
                 headers={"X-Tenant-ID": ctx.tenant_id},
             )
             await client.patch(
@@ -96,6 +98,12 @@ class DiagnosticAgentOrchestrator:
             )
 
 
+def _normalize_device_id(raw: Any) -> Optional[str]:
+    if raw in (None, "", "unknown-device"):
+        return None
+    return str(raw)
+
+
 def context_from_kafka_payload(payload: dict[str, Any]) -> AgentContext:
     signature = payload.get("signature") or {}
     if not isinstance(signature, dict):
@@ -105,7 +113,7 @@ def context_from_kafka_payload(payload: dict[str, Any]) -> AgentContext:
     return AgentContext(
         case_id=payload["case_id"],
         tenant_id=payload["tenant_id"],
-        device_id=payload.get("device_id", "unknown-device"),
+        device_id=_normalize_device_id(payload.get("device_id")),
         error_code=error_code,
         module=module,
         signature_summary=(

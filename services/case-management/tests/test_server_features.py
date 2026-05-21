@@ -68,6 +68,7 @@ def test_device_register_upsert_existing(client) -> None:
         resp = test_client.post(
             "/api/v1/devices",
             json={
+                "device_id": "dev-existing",
                 "hostname": "host1",
                 "os": "macos",
                 "os_version": "14",

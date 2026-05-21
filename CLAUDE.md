@@ -11,6 +11,8 @@
 7. **Caller `commit_sha` / `build_hash` come from the calling product binary**, not the collector profile. Injected via `target_compile_definitions PORTAL_PRODUCT_*`, registered via `log_collector_lib::init(ProductIdentity{...})`, and threaded through the trigger file (`caller_commit_sha`, …). The collector is shared across binaries; its install profile cannot carry per-product SHAs. Do not reintroduce `commit_sha` / `build_hash` in `InstallProfile` or `portal-collector-profile.json`.
 8. **`source_url_template` is server-side, per (tenant, product).** Lives in `services/ingestion/config/source_url_templates.yaml`; resolved by `app.throttling.resolve_source_url`. Never ship the template in a client install JSON or in `ClientContext`.
 9. **Collector never talks to S3, Kafka, or Postgres directly** — it only speaks HTTP to the ingestion service. No AWS SDK / boto in `clients/cpp/`. The only allowed collector endpoints are the six listed in `docs/architecture/12-client-process-model.md` ("Network egress invariant"). The Ed25519 public key embedded in the collector is for *verification*, not authentication.
+10. **`device_id` is installer-generated** — written into `portal-collector-profile.json`; collector reads it into `ClientContext`. Do not require a bootstrap `/agent/register` round-trip to mint UUIDs on the Lane B path.
+11. **`user.reported.*` is Lane B** — user-initiated "Report a problem" reports use the same `POST /api/v1/errors` contract (`REPORT_USER_ISSUE` macro); server matches reverse-payload + KB playbooks for the namespace. Do not invent a third ingest lane.
 
 ## C++ layout
 
@@ -84,5 +86,7 @@ cd clients/cpp && cmake -B build -DPORTAL_BUILD_TESTS=ON && cmake --build build
 - Skipping throttle check on error ingest
 - Putting `commit_sha`, `build_hash`, or `source_url_template` in `InstallProfile` / `portal-collector-profile.json`
 - Linking an AWS SDK (or any S3/Kafka/Postgres client) into `clients/cpp/`
+- Minting `device_id` via `/agent/register` on the C++ Lane B path — use installer profile field instead
+- Adding a third ingest lane for user reports — use `user.reported.*` on Lane B + reverse-payload
 - Editing code without updating affected design docs
 - Changing `app/` or `src/` without adding/updating unit tests and running the coverage gate

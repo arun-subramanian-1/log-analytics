@@ -54,6 +54,8 @@ bool TriggerEvent::load_from_file(const std::string& path, TriggerEvent& out) {
       out.caller_commit_sha = val;
     else if (key == "caller_build_hash")
       out.caller_build_hash = val;
+    else if (key == "app_log_line")
+      out.app_log_lines.push_back(val);
   }
   return !out.error_id.empty();
 }

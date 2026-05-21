@@ -4,3 +4,9 @@ db-conn-refused-v1:
 auth-timeout-v1:
   - "uname -a"
   - "df -h"
+# Generic bundle for user-reported issues (no exception in app). Allowlisted
+# OS calls only; production manifests should narrow to product-specific log
+# paths and time windows.
+user-report-diagnostics-v1:
+  - "uname -a"
+  - "df -h"

@@ -122,6 +122,14 @@ async def list_devices(user: TokenClaims = Depends(get_current_user)) -> list[di
     return await facade.list_devices(user)
 
 
+@app.get("/api/v1/device-events")
+async def list_device_events(
+    user: TokenClaims = Depends(get_current_user),
+    limit: int = 100,
+) -> list[dict]:
+    return await facade.list_device_events(user, limit=limit)
+
+
 @app.get("/api/v1/playbooks")
 async def list_playbooks(user: TokenClaims = Depends(get_current_user)) -> list[dict]:
     return await facade.list_playbooks()

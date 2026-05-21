@@ -26,7 +26,8 @@ class ILogPublisher {
   virtual UploadResult upload_log_batch(const ClientContext& ctx,
                                         const std::string& case_id,
                                         const std::string& log_body,
-                                        const std::string& log_type = "raw_text") = 0;
+                                        const std::string& log_type = "raw_text",
+                                        const std::string& error_id = "") = 0;
   virtual bool publish_error_report(const ClientContext& ctx,
                                     const std::string& case_id,
                                     const ErrorReport& report) = 0;
@@ -38,8 +39,8 @@ class CurlPublisher : public ILogPublisher {
   explicit CurlPublisher(std::string base_url);
 
   UploadResult upload_log_batch(const ClientContext& ctx, const std::string& case_id,
-                                const std::string& log_body,
-                                const std::string& log_type) override;
+                                const std::string& log_body, const std::string& log_type,
+                                const std::string& error_id) override;
 
   bool publish_error_report(const ClientContext& ctx, const std::string& case_id,
                             const ErrorReport& report) override;

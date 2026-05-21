@@ -30,11 +30,13 @@ Single reference for every acronym, tool, and domain concept in this repo. Skim 
 
 **idempotency_key** — Client-supplied unique key on `POST /api/v1/errors` so retries of the same logical event do not create multiple cases. Stored in Redis with a short TTL.
 
-**install_id** — Per-installation stable UUID. Survives upgrades and reinstalls on the same device. Used for cohorting in correlation (vs `device_id`, which is the agent-issued identity).
+**install_id** — Per-installation stable UUID written by the installer. Used for cohorting across upgrades on the same deployment.
+
+**device_id** — Installer-generated UUID in `portal-collector-profile.json`. The collector reads it into `ClientContext.device_id` on every request — no bootstrap round-trip to mint a server-side ID. Used for fleet joins, throttle scoping, and cross-lane case timeline. Distinct from per-product identity (each product binary may carry its own `device_id` on the same machine).
 
 **Issue** — Curated KB record that unifies one underlying problem across all the signals that point to it: signatures, error_ids, playbooks, ITSM tickets. The unit of knowledge. Example: `ISSUE-1042 — AUTH_TIMEOUT during token refresh`.
 
-**Lane A / Lane B** — Two ingest paths. **Lane A** is *log streaming* — the client (or support engineer) uploads log files; the server derives a *FailureSignature*. **Lane B** is *client error report* — the SDK declares an *error_id* and supporting context. Both converge on the same *Issue* catalogue. See [02-client-context-and-ingestion.md](architecture/02-client-context-and-ingestion.md).
+**Lane A / Lane B** — Two ingest paths. **Lane A** is *log streaming* — the client (or support engineer) uploads log files; the server derives a *FailureSignature*. **Lane B** is *client error report* — the SDK declares an *error_id* and supporting context; triggers include caught exceptions, periodic health checks, and the **`user.reported.*`** namespace when the user clicks "Report a problem" with no exception. Both converge on the same *Issue* catalogue. See [02-client-context-and-ingestion.md](architecture/02-client-context-and-ingestion.md) and [08-sentry-like-extension.md](architecture/08-sentry-like-extension.md).
 
 **LogBatch** — One uploaded archive of logs (Lane A). Has a `batch_id`, `s3_uri`, list of *LogType*s, and a parsed-status. Stored in Postgres `log_batches`; raw bytes in S3.
 

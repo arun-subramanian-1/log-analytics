@@ -38,6 +38,19 @@ flowchart TB
 | **Logs required** | Primary input | Supporting evidence |
 | **Typical client** | Agent, support portal | Instrumented desktop/service |
 
+### Lane B trigger sources
+
+`error_id` does **not** have to come from a `catch` block. The wire contract is the same — what differs is where the call originates:
+
+| Trigger | Example `error_id` | When |
+|---|---|---|
+| Caught exception in product code | `AUTH_TIMEOUT.LOGIN.V1`, `DB_CONN.REFUSED.V1` | The app detected the failure itself |
+| Periodic health check inside the app | `license.sync.stale`, `telemetry.stuck` | Background timer notices a degraded condition; no user-visible error |
+| **User clicks "Report a problem"** | `user.reported.login_slow`, `user.reported.save_failed`, `user.reported.other` | App never threw, but the user is unhappy. Reusing Lane B lets the existing pipeline (case_id, throttle, reverse-payload, KB) handle it identically |
+| Support analyst, via portal | `support.requested.diagnostics` | Customer rang in before any error fired; analyst queues a manifest for the device |
+
+The `user.reported.*` namespace is reserved for the third row above. Throttling is configured with a lower cap (`services/ingestion/config/throttling.yaml`) since these are rare per-device; the server **always** returns a `reverse_payload_url` pointing at a generic diagnostics manifest (`services/ingestion/config/reverse_payloads.yaml` matches `user.reported.*` → `user-report-diagnostics-v1`) so the case timeline gets logs even though the app had nothing to attach. The KB ships catch-all and symptom playbooks (`pb-user-login-slow`, `pb-user-save-failed`, `pb-user-reported-other`) so the resolution worker never returns empty for these cases.
+
 ---
 
 ## Error report envelope
@@ -111,7 +124,7 @@ flowchart TB
 | `POST` | `/api/v1/errors/{report_id}/attachments` | Upload supporting log files |
 | `GET` | `/api/v1/errors/{report_id}` | Poll processing status |
 
-Auth: same as agent — tenant JWT or device token; `ClientContext.tenant_id` must match token.
+Auth: `X-Tenant-ID` header; `ClientContext.device_id` from install profile (POC — production adds mTLS or signed device credentials).
 
 ---
 

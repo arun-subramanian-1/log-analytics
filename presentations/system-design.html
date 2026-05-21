@@ -112,26 +112,32 @@ code{font-family:"SF Mono",ui-monospace,monospace;font-size:.88em;background:var
   <div class="s-body">
     <div class="mermaid-wrap">
       <pre class="mermaid">
-flowchart LR
-  subgraph challenge [Challenge]
+flowchart TB
+  subgraph challenge [Constraints - all shape the design]
     A[Business-critical desktop apps]
     B[Restricted customer access]
     C[High-volume log streams]
     D[MTTR pressure]
   end
-  subgraph goals [Goals]
+  HUB[Portal: dual ingest, multi-format parse, 3-tier resolution, version policy, signed collection, ITSM]
+  subgraph goals [Outcomes - each needs multiple constraints addressed]
     E[Known issues - self-service]
     F[Unknown - targeted collection]
     G[One case, one ticket]
     H[Learn over time]
   end
-  A -->|"playbook + fix card"| E
-  B -->|"no RDP — async only"| F
-  C -->|"raw, EVTX, unified"| G
-  D -->|"automate deflection"| H
+  A --> HUB
+  B --> HUB
+  C --> HUB
+  D --> HUB
+  HUB --> E
+  HUB --> F
+  HUB --> G
+  HUB --> H
       </pre>
-      <div class="fallback">Challenge (business-critical apps, restricted access, log volume, MTTR) → Goals (self-service, targeted collection, one ticket, learn over time)</div>
+      <div class="fallback">Four constraints all feed portal capabilities (dual ingest, parsing, resolution, version policy, reverse-payload, ITSM); capabilities combine to deliver all four outcomes — not 1:1 pairs.</div>
     </div>
+    <div class="callout"><strong>Many-to-many:</strong> Restricted access drives both targeted collection <em>and</em> async ingest; high volume drives dedup <em>and</em> throttling; MTTR drives self-service <em>and</em> KB learning. No single constraint maps to one outcome alone.</div>
     <div class="pills">
       <span class="pill"><strong>2</strong> ingest lanes</span>
       <span class="pill"><strong>3</strong> resolution tiers</span>
@@ -254,9 +260,9 @@ flowchart TB
         <div class="card top-b" style="flex:1">
           <h3>Lane B — Application-known errors</h3>
           <ul>
-            <li><strong>What:</strong> App reports a known <code>error_id</code> + source file &amp; line — single round-trip</li>
+            <li><strong>What:</strong> App reports a stable <code>error_id</code> — caught exception, periodic health check, or <em>user-clicked</em> "Report a problem"</li>
             <li><strong>Bucket:</strong> <code>error_id</code> + <code>source_file:line</code> — same <code>error_id</code> from different call sites produces different hashes</li>
-            <li><strong>When:</strong> App already knows the error category — no log parsing needed, direct KB lookup</li>
+            <li><strong>No exception?</strong> <code>user.reported.*</code> namespace lets the user trigger Lane B directly; server always returns a reverse-payload manifest so logs still get collected</li>
           </ul>
         </div>
       </div>
@@ -298,7 +304,7 @@ sequenceDiagram
     </div>
     <div class="pills">
       <span class="pill"><strong>Process isolation</strong> — log collection runs in a separate process so it doesn't affect app stability or performance</span>
-      <span class="pill"><strong>Tenant-scoped HTTP</strong> — collector identifies via tenant + device id; no AWS / Kafka / Postgres credentials on the endpoint</span>
+      <span class="pill"><strong>Tenant-scoped HTTP</strong> — collector identifies via tenant + installer-generated <code>device_id</code> from install profile; no AWS / Kafka / Postgres credentials on the endpoint</span>
       <span class="pill"><strong>Scoped collection</strong> — reverse-payload manifests are Ed25519-signed and execute only allowlisted commands</span>
     </div>
   </div>
@@ -399,22 +405,23 @@ flowchart LR
   T1 -->|"miss"| T2{Tier 2 kNN}
   T2 -->|"hit"| PB
   T2 -->|"miss"| T3[Tier 3 AI Agents]
-  PB --> SYNC[Sync Jira / Salesforce]
-  PB --> NOTIFY[Notify customer]
+  PB --> SYNC[Sync Jira outbound POC]
+  PB --> NOTIFY[SSE analyst web POC]
   T3 -->|"Triage+RootCause+Collection"| MANIFEST[Signed CollectionManifest]
   T3 -->|"draft playbook"| KB[KB draft for curator review]
       </pre>
-      <div class="fallback">log.correlated → Version Policy → Tier 1 rules → Tier 2 kNN → Tier 3 AI diagnostic → Playbook / ITSM sync / Collection manifest</div>
+      <div class="fallback">POC: Tier 1 rules + AI diagnostic. Version Policy + Tier 2 kNN = planned. NOTIFY = apps/web SSE (not in-app desktop yet).</div>
     </div>
-    <div class="callout"><strong>Rule-first, AI-second</strong> (ADR-003) — Tier 1 rules handle the common path (2–4 s). When all tiers miss, <strong>AI diagnostic agents</strong> (Triage → RootCause → Collection) produce a signed CollectionManifest <em>and</em> draft a KB playbook for curator review.</div>
+    <div class="callout"><strong>POC today:</strong> playbook → case <code>resolved</code> + SSE to analyst case detail; Jira <strong>outbound only</strong> (no Done webhook). C++ collector ignores <code>jira_url</code>. <strong>Planned:</strong> version policy gate, in-app fix card, UC-8 Jira→portal close. Canonical: <code>docs/architecture/07-itsm-connectors.md</code> § Repository POC.</div>
   </div>
 </section>
 
 <!-- 10 VERSION POLICY -->
 <section class="slide" data-title="Version policy">
   <div class="s-header">
-    <span class="s-tag">False calm prevention</span>
+    <span class="s-tag">False calm prevention · planned</span>
     <div class="s-title">Version-aware policy</div>
+    <p class="s-sub">Design in <code>06-resolution-and-version-policy.md</code> — gate not wired in resolution worker POC.</p>
   </div>
   <div class="s-body">
     <div class="split split-50-50">
@@ -440,7 +447,7 @@ flowchart TD
             <tr><td>1.5.1</td><td>1.5.0</td><td>different</td><td>Closed</td><td>Past fix, <strong>different</strong> signature → original bug is gone</td></tr>
           </tbody>
         </table>
-        <div class="callout"><strong>1.5.1 + different bucket = Closed:</strong> the device runs a version <em>past</em> the fix, and the error has a <em>different</em> signature — the original bug is resolved. The new error (if any) opens its own separate case.</div>
+        <div class="callout"><strong>1.5.1 + different bucket = Closed:</strong> the device runs a version <em>past</em> the fix, and the error has a <em>different</em> signature — the original bug is resolved. The new error (if any) opens its own separate case. <strong>End-user “fix shipped” signal:</strong> this matrix on the next report — not Jira Done (outbound-only POC). See 07-itsm § Repository POC.</div>
       </div>
     </div>
   </div>
@@ -474,9 +481,9 @@ sequenceDiagram
   Orch->>C: Build CollectionManifest
   C-->>Orch: manifest ready
   Orch->>K: agent.workflow.completed
-  Orch->>UI: SSE notify analyst + customer
+  Orch->>UI: SSE notify analyst web
         </pre>
-        <div class="fallback">Resolution → Kafka diagnostic.requested → Orchestrator → TriageAgent → RootCauseAgent (LLM) → CollectionAgent (manifest) → notify</div>
+        <div class="fallback">Resolution → diagnostic.requested → agents → manifest. POC: SSE to apps/web case detail only — not in-app desktop.</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:.7rem;min-height:0">
         <div class="card top-t" style="flex:1">
@@ -580,7 +587,7 @@ flowchart LR
       </pre>
       <div class="fallback">Portal Issue → Occurrence → Case → Connector Hub → Jira (POC, outbound). Salesforce + inbound webhooks planned. Lane A + B merge on same issue.</div>
     </div>
-    <div class="callout"><strong>POC:</strong> outbound Jira via Cloud API token; idempotent dedup by Jira label + DB. <strong>Planned:</strong> Jira OAuth 3LO, inbound webhooks (needs public ingress), Salesforce adapter. Portal owns issue truth; ITSM owns assignee &amp; SLA.</div>
+    <div class="callout"><strong>POC:</strong> outbound Jira via Cloud API token; idempotent dedup by Jira label + DB. <strong>Not POC:</strong> inbound webhooks (UC-8), OAuth 3LO, Salesforce. <strong>Jira ≠ end-user “fixed” notification</strong> — analysts see Jira link on case detail; end users learn via playbook (analyst UI today / in-app planned) + version policy on re-report. Portal <code>resolved</code> = playbook matched, not Jira Done. Canonical: <code>docs/architecture/07-itsm-connectors.md</code> § Repository POC.</div>
   </div>
 </section>
 
@@ -655,16 +662,17 @@ flowchart TB
       <div class="card top-b">
         <h3>Backend services</h3>
         <ul>
-          <li><strong>Ingestion</strong> — Lane B POST /errors, throttling, reverse-payload Ed25519</li>
+          <li><strong>Ingestion</strong> — Lane B POST /errors, throttling, reverse-payload Ed25519, <code>user.reported.*</code> catch-all</li>
           <li><strong>Pipeline</strong> — parser → correlation → resolution; Kafka; OpenSearch</li>
           <li><strong>Diagnostic agents</strong> — triage, root-cause, collection (Ollama / Bedrock)</li>
-          <li><strong>Case + KB + BFF</strong> — case management, playbooks, React portal</li>
+          <li><strong>Case + KB + BFF</strong> — case management, playbooks, React portal (analyst SSE + playbook; not in-app desktop yet)</li>
+          <li><strong>ITSM</strong> — connector-hub Jira outbound; no inbound webhooks (see 07 § Repository POC)</li>
         </ul>
       </div>
       <div class="card top-t">
         <h3>Clients &amp; engineering</h3>
         <ul>
-          <li><strong>C++ SDK</strong> — <code>log_collector_lib</code> spawn-only + <code>log-collector</code></li>
+          <li><strong>C++ SDK</strong> — <code>log_collector_lib</code> spawn-only + <code>log-collector</code>; <code>REPORT_USER_ISSUE</code> macro; installer <code>device_id</code> in profile</li>
           <li><strong>Rust agents</strong> — fleet registration, Lane A streaming, heartbeat</li>
           <li><strong>Quality</strong> — 95% coverage gate, ADRs, architecture docs</li>
           <li><strong>DevEx</strong> — Docker Compose local + remote; LocalStack S3</li>
@@ -726,9 +734,10 @@ flowchart TB
           <li><strong>Dual ingest</strong> — Lane A + B → one Issue catalog</li>
           <li><strong>CollectionManifest</strong> — structured, Ed25519-signed evidence request</li>
           <li><strong>Version policy</strong> — actionable / pending / regression / closed matrix</li>
-          <li><strong>Spawn-only client</strong> — lightweight lib, collector authenticates via device token</li>
+          <li><strong>Spawn-only client</strong> — lightweight lib; collector uses tenant + install-profile <code>device_id</code> (no AWS creds)</li>
           <li><strong>Caller-binary identity</strong> — per-product <code>commit_sha</code> via trigger file; correct in shared-collector setups</li>
           <li><strong>Server-side <code>source_url</code> templates</strong> — per-tenant git host; no client redeploy on migration</li>
+          <li><strong><code>user.reported.*</code> Lane B</strong> — user-initiated reports reuse the exception pipeline; closes the "no exception fired" gap without a new endpoint</li>
           <li><strong>KB auto-demote</strong> — precision &lt; 0.6 → playbook suppressed</li>
           <li><strong>Confidence gate</strong> — 0.70 threshold; never show wrong fix</li>
         </ul>

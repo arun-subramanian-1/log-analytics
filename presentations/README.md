@@ -6,6 +6,8 @@
 
 Covers the [problem statement](../problem-statement.txt): architecture, dual ingest, parsing, correlation, resolution, version policy, smart diagnostics, reverse-payload, ITSM, storage, use cases, and repo implementation status.
 
+**Sync rule:** ITSM + “how does the user know it’s fixed?” canonical truth is [`docs/architecture/07-itsm-connectors.md` § Repository POC](../docs/architecture/07-itsm-connectors.md#repository-poc--who-sees-what-canonical). When editing this deck or `interview-answer.md` / `20-textbook-narrative.md`, update that section first (or in the same PR). See `.cursor/rules/03-presentation-sync.md`.
+
 ### View
 
 ```bash

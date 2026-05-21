@@ -123,6 +123,31 @@ def test_register_batch_and_collection_flow(client) -> None:
     assert pending.status_code == 200
 
 
+def test_list_device_events(client) -> None:
+    test_client, session = client
+    from datetime import datetime
+
+    event = MagicMock(
+        id="ev1",
+        device_id="d1",
+        hostname="host1",
+        product="workspace",
+        error_id="ERR1",
+        case_id="case-1",
+        event_type="error_declared",
+        app_version="1.0",
+        created_at=datetime.utcnow(),
+    )
+    list_result = MagicMock()
+    list_result.scalars.return_value.all.return_value = [event]
+    session.execute = AsyncMock(return_value=list_result)
+
+    resp = test_client.get("/api/v1/device-events", headers={"X-Tenant-ID": "tenant-1"})
+    assert resp.status_code == 200
+    assert resp.json()[0]["hostname"] == "host1"
+    assert resp.json()[0]["event_type"] == "error_declared"
+
+
 def test_save_resolution_updates_case(client) -> None:
     test_client, session = client
     case = _make_case(status="analyzing")

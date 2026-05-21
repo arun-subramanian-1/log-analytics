@@ -1,12 +1,17 @@
+import logging
 import uuid
 from datetime import datetime
 from typing import Any, Optional
 
+logger = logging.getLogger(__name__)
+
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.device_events import list_device_events, record_device_event
 from app.db.models import (
     AuditLog,
     Case,
@@ -76,10 +81,27 @@ class CaseResponse(BaseModel):
 
 
 class CreateDeviceRequest(BaseModel):
+    """device_id is the installer-generated UUID (portal-collector-profile.json)."""
+    device_id: Optional[str] = None
     hostname: str
     os: str
     os_version: str
     agent_version: str
+    app_version: Optional[str] = None
+
+
+class RegisterDeviceResponse(BaseModel):
+    device_id: str
+    created: bool
+
+
+class CreateDeviceEventRequest(BaseModel):
+    event_type: str
+    device_id: Optional[str] = None
+    hostname: Optional[str] = None
+    product: Optional[str] = None
+    error_id: Optional[str] = None
+    case_id: Optional[str] = None
     app_version: Optional[str] = None
 
 
@@ -396,21 +418,38 @@ async def update_case_status(
     return {"case_id": case_id, "status": status}
 
 
-@app.post("/api/v1/devices")
+async def _lookup_device_by_id(
+    session: AsyncSession, tenant_id: str, device_id: str
+) -> Optional[Device]:
+    result = await session.execute(
+        select(Device).where(Device.tenant_id == tenant_id, Device.id == device_id)
+    )
+    return result.scalar_one_or_none()
+
+
+async def _safe_record_device_event(session: AsyncSession, **kwargs: Any) -> None:
+    try:
+        await record_device_event(session, **kwargs)
+    except Exception:
+        logger.exception(
+            "device_events record failed (non-fatal): %s", kwargs.get("event_type")
+        )
+
+
+@app.post("/api/v1/devices", response_model=RegisterDeviceResponse)
 async def register_device(
     body: CreateDeviceRequest,
     session: AsyncSession = Depends(db_with_tenant),
     x_tenant_id: str = Header(..., alias="X-Tenant-ID"),
     x_user_id: Optional[str] = Header(None, alias="X-User-ID"),
-) -> dict[str, Any]:
-    """Register or refresh device by hostname (upsert per tenant)."""
+) -> RegisterDeviceResponse:
+    """Register or refresh by installer device_id (same hostname may map to many devices)."""
     await ensure_tenant(session, x_tenant_id)
-    result = await session.execute(
-        select(Device).where(Device.tenant_id == x_tenant_id, Device.hostname == body.hostname)
-    )
-    existing = result.scalar_one_or_none()
+    device_id = (body.device_id or "").strip() or str(uuid.uuid4())
+    existing = await _lookup_device_by_id(session, x_tenant_id, device_id)
     now = datetime.utcnow()
     if existing:
+        existing.hostname = body.hostname
         existing.os = body.os
         existing.os_version = body.os_version
         existing.agent_version = body.agent_version
@@ -426,9 +465,16 @@ async def register_device(
             {"hostname": body.hostname},
         )
         await session.commit()
-        return {"device_id": existing.id, "created": False}
+        await _safe_record_device_event(
+            session,
+            tenant_id=x_tenant_id,
+            event_type="device_refreshed",
+            device_id=existing.id,
+            hostname=body.hostname,
+            app_version=body.app_version,
+        )
+        return RegisterDeviceResponse(device_id=device_id, created=False)
 
-    device_id = str(uuid.uuid4())
     session.add(
         Device(
             id=device_id,
@@ -450,8 +496,39 @@ async def register_device(
         device_id,
         {"hostname": body.hostname, "os": body.os},
     )
-    await session.commit()
-    return {"device_id": device_id, "created": True}
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        existing = await _lookup_device_by_id(session, x_tenant_id, device_id)
+        if not existing:
+            raise
+        existing.hostname = body.hostname
+        existing.os = body.os
+        existing.os_version = body.os_version
+        existing.agent_version = body.agent_version
+        existing.app_version = body.app_version
+        existing.last_seen_at = now
+        await session.commit()
+        await _safe_record_device_event(
+            session,
+            tenant_id=x_tenant_id,
+            event_type="device_refreshed",
+            device_id=existing.id,
+            hostname=body.hostname,
+            app_version=body.app_version,
+        )
+        return RegisterDeviceResponse(device_id=existing.id, created=False)
+
+    await _safe_record_device_event(
+        session,
+        tenant_id=x_tenant_id,
+        event_type="device_registered",
+        device_id=device_id,
+        hostname=body.hostname,
+        app_version=body.app_version,
+    )
+    return RegisterDeviceResponse(device_id=device_id, created=True)
 
 
 @app.post("/api/v1/devices/{device_id}/heartbeat")
@@ -473,7 +550,7 @@ async def device_heartbeat(
 
 @app.get("/api/v1/devices")
 async def list_devices(session: AsyncSession = Depends(db_with_tenant)) -> list[dict]:
-    result = await session.execute(select(Device))
+    result = await session.execute(select(Device).order_by(Device.last_seen_at.desc().nulls_last()))
     devices = result.scalars().all()
     return [
         {
@@ -485,6 +562,35 @@ async def list_devices(session: AsyncSession = Depends(db_with_tenant)) -> list[
         }
         for d in devices
     ]
+
+
+@app.post("/api/v1/device-events")
+async def create_device_event(
+    body: CreateDeviceEventRequest,
+    session: AsyncSession = Depends(db_with_tenant),
+    x_tenant_id: str = Header(..., alias="X-Tenant-ID"),
+) -> dict[str, Any]:
+    """Append a fleet telemetry row (ingestion calls after error declare / batch upload)."""
+    return await record_device_event(
+        session,
+        tenant_id=x_tenant_id,
+        event_type=body.event_type,
+        device_id=body.device_id,
+        hostname=body.hostname,
+        product=body.product,
+        error_id=body.error_id,
+        case_id=body.case_id,
+        app_version=body.app_version,
+    )
+
+
+@app.get("/api/v1/device-events")
+async def get_device_events(
+    session: AsyncSession = Depends(db_with_tenant),
+    x_tenant_id: str = Header(..., alias="X-Tenant-ID"),
+    limit: int = Query(100, ge=1, le=500),
+) -> list[dict]:
+    return await list_device_events(session, tenant_id=x_tenant_id, limit=limit)
 
 
 class RegisterBatchRequest(BaseModel):
@@ -517,8 +623,36 @@ async def register_batch(
 
 class CollectionRequestBody(BaseModel):
     case_id: str
-    device_id: str
+    device_id: Optional[str] = None
     manifest: dict
+
+
+async def _resolve_collection_device_id(
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    case_id: str,
+    device_id: Optional[str],
+) -> Optional[str]:
+    """Use a real devices.id only; unknown placeholders become NULL (FK-safe)."""
+    if device_id in (None, "", "unknown-device"):
+        device_id = None
+    if device_id:
+        result = await session.execute(
+            select(Device.id).where(Device.id == device_id, Device.tenant_id == tenant_id)
+        )
+        if result.scalar_one_or_none():
+            return device_id
+        device_id = None
+    case_row = await session.execute(select(Case.device_id).where(Case.id == case_id, Case.tenant_id == tenant_id))
+    case_device = case_row.scalar_one_or_none()
+    if case_device:
+        result = await session.execute(
+            select(Device.id).where(Device.id == case_device, Device.tenant_id == tenant_id)
+        )
+        if result.scalar_one_or_none():
+            return case_device
+    return None
 
 
 @app.post("/api/v1/collection-requests")
@@ -528,12 +662,15 @@ async def create_collection_request(
     x_tenant_id: str = Header(..., alias="X-Tenant-ID"),
 ) -> dict[str, str]:
     request_id = str(uuid.uuid4())
+    resolved_device_id = await _resolve_collection_device_id(
+        session, tenant_id=x_tenant_id, case_id=body.case_id, device_id=body.device_id
+    )
     session.add(
         CollectionRequest(
             id=request_id,
             case_id=body.case_id,
             tenant_id=x_tenant_id,
-            device_id=body.device_id,
+            device_id=resolved_device_id,
             manifest=body.manifest,
             status=CollectionRequestStatus.QUEUED.value,
         )

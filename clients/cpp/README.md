@@ -65,14 +65,19 @@ cmake --build build
 
 | Step | API | Payload |
 |------|-----|---------|
-| Device register | `POST /api/v1/agent/register` | hostname, os, agent_version from profile |
-| Lane B handshake | `POST /api/v1/errors` | `error_id`, severity, callsite, **ClientContext** (product, version, sku, …) |
+| Lane B handshake | `POST /api/v1/errors` | `error_id`, severity, callsite, **ClientContext** (product, version, sku, **`device_id` from install profile**, …) |
 | Supporting logs | `POST /api/v1/batches/upload` | `log_type=raw_text` — stack sample + **`--- portal_os_logs ---`** (macOS `log show` or sample file) |
 | Fatal only | same upload | `log_type=crash_dump` artifact |
 
-**Lane A:** `LOG_INFO` builds in-memory lines; on `REPORT_ERROR` they flush as a `raw_text` batch for the case.
+`device_id` is **installer-generated** and stored in `portal-collector-profile.json`. The collector reads it into `ClientContext` on every run — no bootstrap call required before the first error.
+
+`POST /api/v1/agent/register` upserts fleet by **installer `device_id`** (from profile), refreshes hostname/os/last_seen. Same hostname may appear on multiple devices.
+
+**Lane A:** `LOG_INFO` only buffers in-memory app log lines (stderr in dev). **No case** is created. On the next `REPORT_ERROR`, those lines are included in the `raw_text` batch under `--- portal_app_logs ---`.
 
 **Lane B:** `REPORT_ERROR("AUTH_TIMEOUT.LOGIN.V1", …)` matches playbooks in the portal KB.
+
+**User-reported (no exception):** `REPORT_USER_ISSUE("login_slow", "takes 8 seconds")` or `insights-desktop --report-issue=login_slow:…` — same Lane B pipeline with `error_id=user.reported.login_slow`; server returns a reverse-payload manifest for scoped log collection.
 
 **OS logs in capture:** `log-collector` appends recent Unified Log lines (macOS) or `sample-os-logs-macos.txt` if `log show` is empty. Set `os_log_last` (e.g. `"5m"`) or `os_log_fixture` in `app.config.json`.
 
@@ -93,13 +98,11 @@ Drain offline spool:
 
 `portal-collector-profile.json`, `app.config.json`, `log-collector`, and `portal-spool-scheduler` are copied next to each app on build.
 
-### Device fleet (auto-register)
+### Device identity
 
-On each collector run, `log-collector` calls `POST /api/v1/agent/register` and caches `device_id` under:
+`device_id` is written into `portal-collector-profile.json` by the **installer** (UUID). The collector loads it via `ProfileLoader` and ships it on every request as `ClientContext.device_id`.
 
-- macOS: `~/Library/Application Support/PortalCollector/device_id.json`
-
-Override device cache path via `device_cache_path` in `app.config.json` (or `PORTAL_DEVICE_CACHE`). Agent version comes from profile JSON.
+Legacy helper `device_registry.cpp` (cache + `POST /api/v1/agent/register`) remains in the tree for Rust agents and optional fleet-metadata upsert; the C++ collector **does not** call it on the Lane B path today.
 
 ### Spool + scheduler (offline / deferred upload)
 

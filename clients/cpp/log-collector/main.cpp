@@ -6,11 +6,11 @@
 
 #include "log_collector/internal/app/app_config.hpp"
 #include "log_collector/internal/app/crash_artifact.hpp"
-#include "log_collector/internal/app/device_registry.hpp"
 #include "log_collector/internal/app/install_profile.hpp"
 #include "log_collector/internal/app/parent_capture.hpp"
 #include "log_collector/internal/app/profile_loader.hpp"
 #include "log_collector/internal/app/reverse_payload.hpp"
+#include "log_collector/internal/app/device_registry.hpp"
 #include "log_collector/internal/app/runtime_config.hpp"
 #include "log_collector/internal/app/server_handshake.hpp"
 #include "log_collector/internal/app/spool.hpp"
@@ -49,15 +49,19 @@ int main(int argc, char* argv[]) {
 
   const InstallProfile& profile = loaded.profile;
   RuntimeConfig runtime = RuntimeConfig::from_environment();
+
+  const auto device_reg = log_collector::app::ensure_device_registered(
+      runtime.ingestion_url(), runtime.tenant_id(), profile);
+  if (!device_reg.success) {
+    std::cerr << "device register warning: " << device_reg.error_message << "\n";
+  }
+
   log_collector::ClientContext ctx =
       log_collector::app::build_client_context(profile, trigger, runtime.tenant_id());
-
-  const auto device = log_collector::app::ensure_device_registered(
-      runtime.ingestion_url(), runtime.tenant_id(), profile);
-  if (device.success) {
-    ctx.device_id = device.device_id;
-  } else {
-    std::cerr << "device register warning: " << device.error_message << "\n";
+  if (device_reg.success && !device_reg.device_id.empty()) {
+    ctx.device_id = device_reg.device_id;
+  } else if (ctx.device_id.empty()) {
+    std::cerr << "warning: no device_id (register failed and profile empty)\n";
   }
 
   const auto capture = log_collector::app::capture_parent(trigger.parent_pid);
@@ -66,6 +70,12 @@ int main(int argc, char* argv[]) {
                  << capture.stack_text;
   if (!capture.os_logs_text.empty()) {
     capture_body << "\n--- portal_os_logs ---\n" << capture.os_logs_text;
+  }
+  if (!trigger.app_log_lines.empty()) {
+    capture_body << "\n--- portal_app_logs ---\n";
+    for (const std::string& line : trigger.app_log_lines) {
+      capture_body << line << "\n";
+    }
   }
 
   if (trigger.severity == "fatal") {
@@ -97,8 +107,17 @@ int main(int argc, char* argv[]) {
   auto publisher = log_collector::PublisherFactory::create(
       log_collector::PublisherFactory::Backend::Curl, runtime.ingestion_url());
 
-  if (!capture.stack_text.empty() && !handshake.case_id.empty()) {
-    publisher->upload_log_batch(ctx, handshake.case_id, capture_body.str(), "raw_text");
+  const bool has_logs =
+      !capture.stack_text.empty() || !capture.os_logs_text.empty();
+  if (has_logs && !handshake.case_id.empty()) {
+    const auto upload =
+        publisher->upload_log_batch(ctx, handshake.case_id, capture_body.str(), "raw_text",
+                                    trigger.error_id);
+    if (!upload.success) {
+      std::cerr << "batch upload warning: " << upload.error_message << "\n";
+    }
+  } else if (!handshake.case_id.empty()) {
+    std::cerr << "batch upload skipped: no stack or OS log capture\n";
   }
 
   if (trigger.severity == "fatal" && !handshake.case_id.empty()) {
@@ -109,7 +128,8 @@ int main(int argc, char* argv[]) {
     if (artifact_in) {
       std::ostringstream crash_body;
       crash_body << artifact_in.rdbuf();
-      publisher->upload_log_batch(ctx, handshake.case_id, crash_body.str(), "crash_dump");
+      publisher->upload_log_batch(ctx, handshake.case_id, crash_body.str(), "crash_dump",
+                                  trigger.error_id);
     }
   }
 

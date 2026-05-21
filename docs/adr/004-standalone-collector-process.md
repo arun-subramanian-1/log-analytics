@@ -20,7 +20,7 @@ Product apps embedded collector logic and read install profile JSON, coupling ap
 |------|--------|
 | Temp-dir spool | `PORTAL_SPOOL_DIR`; lib copies `.pending` triggers |
 | Scheduled uploader | `portal-spool-scheduler` drains spool → `log-collector` |
-| Device register | `device_registry.cpp`; cached `device_id` on `ClientContext` |
+| Device identity | Installer `device_id` in profile → `ClientContext`; optional `device_registry.cpp` for agent metadata upsert |
 | Crash artifact | `persist_crash_artifact()`; full Crashpad later |
 
 ## Future

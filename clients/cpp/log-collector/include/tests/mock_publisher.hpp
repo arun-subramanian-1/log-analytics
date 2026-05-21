@@ -10,8 +10,8 @@ namespace test {
 class MockPublisher : public ILogPublisher {
  public:
   UploadResult upload_log_batch(const ClientContext& ctx, const std::string& case_id,
-                                const std::string& log_body,
-                                const std::string& log_type) override;
+                                const std::string& log_body, const std::string& log_type,
+                                const std::string& error_id) override;
 
   bool publish_error_report(const ClientContext& ctx, const std::string& case_id,
                             const ErrorReport& report) override;

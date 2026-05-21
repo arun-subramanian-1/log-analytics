@@ -4,6 +4,52 @@
 
 Planned service: `services/connector-hub/` — async, idempotent, bidirectional sync with **Connector Hub** as the only integration point for other microservices.
 
+> **Canonical POC truth (do not drift):** The section [Repository POC — who sees what](#repository-poc--who-sees-what-canonical) below is the **single source of truth** for Jira behaviour and “how does the user know the issue is fixed?” Interview deck (`presentations/system-design.html`), `docs/internal-docs/interview-answer.md`, and `docs/internal-docs/20-textbook-narrative.md` must match it — link here instead of re-stating claims.
+
+---
+
+## Repository POC — who sees what (canonical)
+
+**Jira is not the end-user “your bug is fixed” channel.** In the repo today it is **outbound-only** engineering/support plumbing. End-user closure is **playbook/workaround now** (analyst UI in POC; in-app in production design) and **version policy on re-report** (documented in [06-resolution-and-version-policy.md](./06-resolution-and-version-policy.md); **not fully wired** in resolution/ingestion code).
+
+### Three meanings of “fixed”
+
+| Meaning | Who cares | POC (repo today) | Production intent |
+|---------|-----------|------------------|---------------------|
+| **Workaround now** — “try these steps” | End user / IT | **Analyst web UI only** — case detail + SSE `resolution_matched` (`apps/web`, `services/notification`) | Product renders playbook from portal/BFF (C++ demo apps **do not** today) |
+| **Known issue, fix ships in release X** | End user on old build | **Not wired** — no `fixed_in_version` in `playbooks.json`; resolution chain has no version gate | Next `POST /api/v1/errors`: version policy → show playbook, `count_only`, or regression ([06](./06-resolution-and-version-policy.md)) |
+| **Engineering closed the ticket** | Support / PM | **Manual** — open Jira link on case detail; **no inbound webhooks** | UC-8: Jira Done webhook → portal case `closed` for **analysts** ([PLAN.md §3](../PLAN.md)) |
+
+Portal case `status=resolved` means **KB playbook matched** (confidence ≥ 0.70), **not** “Jira is Done” or “patch shipped.”
+
+### Jira flow (POC — implemented)
+
+| Step | What happens |
+|------|----------------|
+| Lane B ingest | `ingestion` → `connector-hub` `POST /internal/v1/tickets/ensure` (optional if `JIRA_*` set) |
+| Response | May include `jira_url` — **C++ `log-collector` does not read or surface it** |
+| Resolution worker | After high-confidence match → same `ensure` (label + `external_tickets` dedup) |
+| Inbound | **None** — no `POST /webhooks/jira/{tenant}` in POC; closing Jira does **not** update portal case |
+| Analyst UI | Case detail `/detail` shows linked `jira_key` / `jira_url` when stored |
+
+Code: [`services/connector-hub/`](../services/connector-hub/), [`services/ingestion/app/jira_link.py`](../services/ingestion/app/jira_link.py), [`services/resolution/app/worker.py`](../services/resolution/app/worker.py).
+
+### Notification paths (POC)
+
+| Audience | Channel | Built? |
+|----------|---------|--------|
+| **End user (desktop product)** | In-app playbook / fix status | **No** — `insights-desktop` / `workspace-desktop` print “dispatched” only |
+| **Support analyst** | `apps/web` case detail + SSE `/api/v1/cases/{id}/events` | **Yes** |
+| **Engineering** | Jira issue (outbound create/link) | **Yes** when `JIRA_*` configured |
+
+### How an end user learns the **engineering fix** shipped
+
+1. **Version policy on the next report** (design; gate not in resolution worker yet) — e.g. `observed_version ≥ fixed_in_version` → quiet `count_only` or “upgrade pending” instead of re-showing a stale workaround.
+2. **Symptom stops after upgrade** — always valid; no portal message required.
+3. **Not via Jira status** — Jira is for assignee/SLA/engineering workflow, not customer notification in POC.
+
+Full bidirectional ITSM (webhooks, Salesforce, KB ↔ ITSM `fixed_in_version` sync) is **design below** — sections after this one describe production target, not local docker POC.
+
 ---
 
 ## Architecture

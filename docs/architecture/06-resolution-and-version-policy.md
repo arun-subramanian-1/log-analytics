@@ -2,6 +2,8 @@
 
 [← Index](./00-index.md)
 
+> **POC vs design:** Version policy gate and `fixed_in_version` matching are **documented here** but **not fully wired** in `services/resolution/` today. Case `status=resolved` means **playbook matched** (confidence ≥ 0.70), not Jira Done. Who sees what (analyst vs end user, Jira outbound-only) — [07-itsm-connectors.md § Repository POC](./07-itsm-connectors.md#repository-poc--who-sees-what-canonical).
+
 ---
 
 ## Resolution flow
@@ -17,9 +19,9 @@ flowchart TB
   Tier2 -->|miss| Diagnostic[Diagnostic / collection]
 
   Playbook --> CaseUpdate[case status = resolved]
-  Playbook --> Notify[Customer notification]
+  Playbook --> Notify[Analyst SSE POC / in-app planned]
   Playbook --> ITSM{ITSM linked?}
-  ITSM -->|yes| SyncComment[Sync to Jira/SF]
+  ITSM -->|yes| SyncComment[Outbound Jira ensure POC]
 ```
 
 Lane B with known `error_id` typically hits Tier1 immediately (KB direct map).

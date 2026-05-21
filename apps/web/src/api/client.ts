@@ -78,6 +78,9 @@ export const api = {
 
   listDevices: () => request<Device[]>("/devices"),
 
+  listDeviceEvents: (limit = 100) =>
+    request<DeviceEvent[]>(`/device-events?limit=${limit}`),
+
   listPlaybooks: () => request<Playbook[]>("/playbooks"),
 
   diagnose: (caseId: string, error_code?: string, module?: string) => {
@@ -198,6 +201,18 @@ export interface Device {
   os: string;
   agent_version: string;
   last_seen_at?: string;
+}
+
+export interface DeviceEvent {
+  id: string;
+  device_id?: string;
+  hostname?: string;
+  product?: string;
+  error_id?: string;
+  case_id?: string;
+  event_type: string;
+  app_version?: string;
+  created_at: string;
 }
 
 export interface Playbook {

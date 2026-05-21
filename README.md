@@ -18,12 +18,22 @@ Production-grade portal for ingesting enterprise desktop logs (Windows Event Log
 
 Full guide: **[scripts/docker/README.md](scripts/docker/README.md)** (local vs remote, ports, web UI, SSH fixes).
 
+### Deploy everything (one command)
+
+```bash
+cd scripts/docker && ./compose-up.sh    # infra + migrations + all apps (local or remote context)
+```
+
+After code changes: `cd scripts/docker && ./redeploy-apps.sh`  
+Migrations only: `cd scripts/docker && ./migrate.sh`
+
+Always use **both** compose files together; `docker-compose.apps.yml` alone is invalid (missing `kafka`, `postgres`, …).
+
 ### Local Docker (this machine)
 
 ```bash
 docker context use desktop-linux   # or default
-docker compose -f docker-compose.yml up -d
-docker compose -f docker-compose.yml -f docker-compose.apps.yml up -d --build
+cd scripts/docker && ./compose-up.sh
 ```
 
 - BFF: http://localhost:8000/docs  

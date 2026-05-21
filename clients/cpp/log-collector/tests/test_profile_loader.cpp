@@ -20,4 +20,7 @@ TEST(ProfileLoaderTest, LoadsJsonFile) {
   EXPECT_EQ(result.profile.version, "1.4.2");
   EXPECT_EQ(result.profile.build_number, "4821");
   EXPECT_EQ(result.profile.full_version(), "1.4.2+4821");
+  EXPECT_FALSE(result.profile.device_id.empty())
+      << "installer-generated device_id must be present in the install profile";
+  EXPECT_EQ(result.profile.device_id, "11111111-2222-3333-4444-555555555555");
 }

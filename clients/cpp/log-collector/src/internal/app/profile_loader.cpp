@@ -16,6 +16,7 @@ InstallProfile parse_profile_json(const std::string& json) {
   p.sku = extract_json_string(json, "sku");
   p.license_id = extract_json_string(json, "license_id");
   p.install_id = extract_json_string(json, "install_id");
+  p.device_id = extract_json_string(json, "device_id");
   p.os = extract_json_string(json, "os");
   p.os_version = extract_json_string(json, "os_version");
   p.layout = extract_json_string(json, "layout");

@@ -33,18 +33,14 @@ log "Service logs (host): ${LOG_ROOT}/<service>/app.log"
 log "Starting infrastructure (postgres, kafka, redis, opensearch, localstack)..."
 docker_cmd compose -f docker-compose.yml up -d
 
+log "Ensuring LocalStack S3 buckets (one-off)..."
+docker_cmd compose -f docker-compose.yml run --rm localstack-buckets
+
 log "Waiting for postgres..."
 sleep 8
 
-log "Running database migrations (one-off case-management container)..."
-# Use `run --rm`, not `exec` — app services are not up yet.
-docker_cmd compose -f docker-compose.yml -f docker-compose.apps.yml run --rm --no-deps case-management python -c "
-from alembic.config import Config
-from alembic import command
-cfg = Config('alembic.ini')
-cfg.set_main_option('sqlalchemy.url', 'postgresql+asyncpg://portal:portal@postgres:5432/portal')
-command.upgrade(cfg, 'head')
-"
+log "Running database migrations..."
+"${SCRIPT_DIR}/migrate.sh"
 
 log "Starting application services..."
 docker_cmd compose -f docker-compose.yml -f docker-compose.apps.yml up -d --build

@@ -108,19 +108,16 @@ DeviceRegisterResult ensure_device_registered(const std::string& ingestion_url,
                                               const std::string& tenant_id,
                                               const InstallProfile& profile) {
   DeviceRegisterResult result;
-  const std::string cached = load_cached_device_id();
-  if (!cached.empty()) {
-    result.success = true;
-    result.device_id = cached;
-    return result;
-  }
-
+  // Upsert fleet row by installer device_id (profile); hostname is metadata only.
   const std::string hostname = system_hostname();
   const std::string os = profile.os.empty() ? "unknown" : profile.os;
   std::ostringstream body;
   body << "{"
-       << "\"tenant_id\":\"" << escape_json(tenant_id) << "\","
-       << "\"hostname\":\"" << escape_json(hostname) << "\","
+       << "\"tenant_id\":\"" << escape_json(tenant_id) << "\",";
+  if (!profile.device_id.empty()) {
+    body << "\"device_id\":\"" << escape_json(profile.device_id) << "\",";
+  }
+  body << "\"hostname\":\"" << escape_json(hostname) << "\","
        << "\"os\":\"" << escape_json(os) << "\","
        << "\"os_version\":\"" << escape_json(profile.os_version) << "\","
        << "\"agent_version\":\"" << escape_json(agent_version(profile)) << "\","

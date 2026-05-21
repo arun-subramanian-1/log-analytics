@@ -58,3 +58,15 @@ def test_match_playbook_returns_none_when_no_hit(tmp_path: Path) -> None:
     store = JsonFilePlaybookStore(data_dir)
     store.load()
     assert store.match_playbook(error_code="UNKNOWN") is None
+
+
+def test_seeded_user_reported_playbooks_are_available() -> None:
+    """The packaged KB ships catch-all + symptom playbooks so user-reported
+    Lane B reports never come back empty even when no exception fired."""
+    store = JsonFilePlaybookStore(Path(__file__).resolve().parents[1] / "app" / "data")
+    store.load()
+    assert store.match_playbook(error_id="user.reported.login_slow") is not None
+    assert store.match_playbook(error_id="user.reported.save_failed") is not None
+    catch_all = store.match_playbook(error_id="user.reported.other")
+    assert catch_all is not None
+    assert "user-reported" in catch_all.tags

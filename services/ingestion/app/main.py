@@ -1,11 +1,12 @@
 import uuid
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from portal_shared.client_context import ClientContext, parse_client_context_header
+from app.device_events import record_device_event as emit_device_event
 from portal_shared.config import get_settings
 from portal_shared.events import (
     ClientErrorCountedEvent,
@@ -51,6 +52,7 @@ async def shutdown() -> None:
 
 class AgentRegisterRequest(BaseModel):
     tenant_id: str
+    device_id: Optional[str] = None
     hostname: str
     os: str
     os_version: str
@@ -76,11 +78,12 @@ async def health() -> dict[str, str]:
 
 
 @app.post("/api/v1/agent/register")
-async def agent_register(body: AgentRegisterRequest) -> dict[str, str]:
+async def agent_register(body: AgentRegisterRequest) -> dict[str, Any]:
     async with httpx.AsyncClient() as client:
         resp = await client.post(
             f"{settings.case_management_url}/api/v1/devices",
             json={
+                "device_id": body.device_id,
                 "hostname": body.hostname,
                 "os": body.os,
                 "os_version": body.os_version,
@@ -177,6 +180,17 @@ async def upload_batch(
             event,
             key=f"{x_tenant_id}:{x_device_id or case_id}",
         )
+
+    await emit_device_event(
+        settings,
+        tenant_id=x_tenant_id,
+        event_type="batch_uploaded",
+        device_id=x_device_id or (client_ctx.device_id if client_ctx else None),
+        product=resolved_product,
+        error_id=error_id,
+        case_id=case_id,
+        app_version=resolved_version,
+    )
 
     return LogBatchUploadResponse(
         batch_id=batch_id, s3_uri=s3_uri, checksum=checksum, case_id=case_id
@@ -277,6 +291,17 @@ async def declare_client_error(
         error_id=error_id,
         app_version=version,
         message=body.report.message,
+    )
+
+    await emit_device_event(
+        settings,
+        tenant_id=x_tenant_id,
+        event_type="error_counted" if throttle.decision == "count_only" else "error_declared",
+        device_id=client_ctx.device_id,
+        product=product,
+        error_id=error_id,
+        case_id=case_id,
+        app_version=version,
     )
 
     return ErrorReportResponse(

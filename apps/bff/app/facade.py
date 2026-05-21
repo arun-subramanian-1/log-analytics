@@ -136,6 +136,16 @@ class PortalFacade:
             resp.raise_for_status()
             return resp.json()
 
+    async def list_device_events(self, user: TokenClaims, limit: int = 100) -> list[dict]:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(
+                f"{self._settings.case_management_url}/api/v1/device-events",
+                headers={"X-Tenant-ID": user.tenant_id},
+                params={"limit": limit},
+            )
+            resp.raise_for_status()
+            return resp.json()
+
     async def list_playbooks(self) -> list[dict]:
         async with httpx.AsyncClient() as client:
             resp = await client.get(f"{self._settings.knowledge_base_url}/api/v1/playbooks")

@@ -1,6 +1,11 @@
 #!/bin/sh
 # Start uvicorn (PORTAL_UVICORN_PORT) or a worker (PORTAL_WORKER_MODULE). Logs to PORTAL_LOG_DIR.
+# If the container command is overridden (e.g. `alembic upgrade head`), run that instead.
 set -eu
+
+if [ "$#" -gt 0 ]; then
+  exec "$@"
+fi
 
 LOG_DIR="${PORTAL_LOG_DIR:-/var/log/portal}"
 mkdir -p "$LOG_DIR"

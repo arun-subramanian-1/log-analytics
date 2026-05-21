@@ -110,7 +110,7 @@ class CollectionManifest(BaseModel):
     request_id: str
     case_id: str
     tenant_id: str
-    device_id: str
+    device_id: Optional[str] = None
     items: list[EvidenceItem]
     safe_to_auto_collect: bool = True
     customer_message: str

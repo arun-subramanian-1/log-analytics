@@ -28,6 +28,21 @@ async def test_select_most_specific_rule() -> None:
     assert rule.cap_per_hour == 10
 
 
+def test_user_reported_throttle_rule_is_lower_than_default() -> None:
+    """user.reported.* needs its own cap so a stuck UI button doesn't drown
+    the per-tenant 'real exception' budget."""
+    rules = load_rules()
+    user_rule = select_rule(
+        rules, product="any-product", version="1.0", error_id="user.reported.login_slow"
+    )
+    default_rule = select_rule(
+        rules, product="any-product", version="1.0", error_id="UNRELATED.ERROR"
+    )
+    assert user_rule.cap_per_hour < default_rule.cap_per_hour, (
+        "user.reported.* should throttle harder than the catch-all"
+    )
+
+
 @pytest.mark.asyncio
 async def test_throttle_count_only_after_cap() -> None:
     settings = get_settings()

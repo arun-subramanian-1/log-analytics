@@ -123,3 +123,26 @@ def test_get_reverse_payload_manifest_success(ingestion_client) -> None:
     body = resp.json()
     assert body["algorithm"] == "ed25519"
     assert body["commands"]
+
+
+def test_user_reported_wildcard_resolves_to_diagnostics_manifest() -> None:
+    """user.reported.* triggers the generic diagnostics manifest regardless of
+    product, so Lane B reports without an exception still get logs collected."""
+    settings = get_settings()
+    os.environ.pop("REVERSE_PAYLOAD_RULES_PATH", None)
+    url_login = resolve_reverse_payload_url(
+        settings, product="enterprise-workspace", error_id="user.reported.login_slow"
+    )
+    url_other = resolve_reverse_payload_url(
+        settings, product="insights-desktop", error_id="user.reported.other"
+    )
+    assert url_login is not None and "user-report-diagnostics-v1" in url_login
+    assert url_other is not None and "user-report-diagnostics-v1" in url_other
+
+
+def test_user_report_diagnostics_manifest_has_commands() -> None:
+    """The packaged manifest file ships allowlisted commands for the generic
+    user-report bundle so the signed response always has a body."""
+    os.environ.pop("REVERSE_PAYLOAD_MANIFESTS_PATH", None)
+    commands = load_manifest_commands("user-report-diagnostics-v1")
+    assert commands, "user-report-diagnostics-v1 manifest must define commands"

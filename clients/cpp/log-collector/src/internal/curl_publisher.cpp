@@ -36,7 +36,8 @@ CurlPublisher::CurlPublisher(std::string base_url) : base_url_(std::move(base_ur
 UploadResult CurlPublisher::upload_log_batch(const ClientContext& ctx,
                                            const std::string& case_id,
                                            const std::string& log_body,
-                                           const std::string& log_type) {
+                                           const std::string& log_type,
+                                           const std::string& error_id) {
   UploadResult result;
   std::string tmp = temp_log_file(log_body);
   if (tmp.empty()) {
@@ -66,6 +67,12 @@ UploadResult CurlPublisher::upload_log_batch(const ClientContext& ctx,
   part = curl_mime_addpart(mime);
   curl_mime_name(part, "log_type");
   curl_mime_data(part, log_type.c_str(), CURL_ZERO_TERMINATED);
+
+  if (!error_id.empty()) {
+    part = curl_mime_addpart(mime);
+    curl_mime_name(part, "error_id");
+    curl_mime_data(part, error_id.c_str(), CURL_ZERO_TERMINATED);
+  }
 
   part = curl_mime_addpart(mime);
   curl_mime_name(part, "app_version");
@@ -116,7 +123,7 @@ bool CurlPublisher::publish_error_report(const ClientContext& ctx, const std::st
   std::ostringstream body;
   body << "ERROR error_id=" << report.error_id << " module=client severity=" << report.severity
        << " " << report.message;
-  auto r = upload_log_batch(ctx, case_id, body.str(), "raw_text");
+  auto r = upload_log_batch(ctx, case_id, body.str(), "raw_text", report.error_id);
   return r.success;
 }
 

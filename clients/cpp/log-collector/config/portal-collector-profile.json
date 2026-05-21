@@ -5,6 +5,7 @@
   "sku": "enterprise",
   "license_id": "LIC-TEST",
   "install_id": "install-test",
+  "device_id": "11111111-1234-3333-4444-555555555555",
   "os": "macos",
   "os_version": "14.0",
   "layout": "desktop",

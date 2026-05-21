@@ -3,6 +3,6 @@
 
 2026-05-21T10:15:01Z Error com.apple.securityd[12345]: trust evaluate failure: SecTrustEvaluateWithError
 2026-05-21T10:15:02Z Default enterprise-workspace[48210]: [AuthService] session token refresh started host=login.example.com
-2026-05-21T10:15:05Z Error enterprise-workspace[48210]: [AuthService] AUTH_TIMEOUT: Token validation timed out after 30000ms endpoint=idp.example.com:443
+2026-05-21T10:15:05Z Error enterprise-workspace[48210]: [AuthService] error_code=AUTH_TIMEOUT module=AuthService AUTH_TIMEOUT: Token validation timed out after 30000ms endpoint=idp.example.com:443
 2026-05-21T10:15:05Z Default com.apple.network[48210]: nw_endpoint_flow_failed_with_error [C12 login.example.com:443 in_progress socket-flow (satisfied (Path is satisfied), viable, interface: en0)]
 2026-05-21T10:15:06Z Error enterprise-workspace[48210]: [ConnectionPool] DB_CONN_REFUSED: connect() failed errno=61 host=db.internal port=5432

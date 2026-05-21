@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import logging
 
 import httpx
 from opensearchpy import OpenSearch
@@ -14,6 +15,8 @@ from portal_shared.events import (
 from portal_shared.kafka_client import KafkaConsumerWorker, KafkaProducerClient
 from portal_shared.models import FailureSignature, NormalizedEvent
 from portal_shared.observability import setup_observability
+
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
 setup_observability(settings)
@@ -48,6 +51,7 @@ def _ensure_index(client: OpenSearch, index: str) -> None:
                 }
             },
         )
+        logger.info("created opensearch index=%s", index)
 
 
 def _build_signature(events: list[NormalizedEvent]) -> FailureSignature | None:
@@ -88,56 +92,119 @@ async def _enrich_source_map(event: NormalizedEvent) -> NormalizedEvent:
 
 async def handle_parsed(payload: dict) -> None:
     event = LogBatchParsedEvent.model_validate(payload)
-    client = _get_opensearch()
-    index = _index_name(event.tenant_id)
-    _ensure_index(client, index)
-
-    enriched = []
-    for e in event.events:
-        enriched.append(await _enrich_source_map(e))
-        doc = e.model_dump(mode="json")
-        client.index(index=index, id=e.event_id, body=doc)
-
-    signature = _build_signature(enriched)
-    signatures = [signature] if signature else []
-
-    correlated = LogCorrelatedEvent(
-        batch_id=event.batch_id,
-        case_id=event.case_id,
-        tenant_id=event.tenant_id,
-        signatures=signatures,
+    logger.info(
+        "log.batch.parsed: batch_id=%s case_id=%s tenant_id=%s event_count=%d",
+        event.batch_id,
+        event.case_id,
+        event.tenant_id,
+        event.event_count,
     )
-
-    producer = KafkaProducerClient(settings)
-    await producer.start()
     try:
-        await producer.publish(
-            KafkaTopics.LOG_CORRELATED,
-            correlated,
-            key=event.tenant_id,
+        client = _get_opensearch()
+        index = _index_name(event.tenant_id)
+        _ensure_index(client, index)
+
+        enriched = []
+        for e in event.events:
+            enriched.append(await _enrich_source_map(e))
+            doc = e.model_dump(mode="json")
+            client.index(index=index, id=e.event_id, body=doc)
+
+        logger.info(
+            "opensearch indexed: batch_id=%s case_id=%s index=%s documents=%d",
+            event.batch_id,
+            event.case_id,
+            index,
+            len(enriched),
         )
+
+        signature = _build_signature(enriched)
+        signatures = [signature] if signature else []
         if signature:
+            logger.info(
+                "failure signature: batch_id=%s case_id=%s hash=%s error_code=%s module=%s",
+                event.batch_id,
+                event.case_id,
+                signature.signature_hash,
+                signature.error_code,
+                signature.module,
+            )
+        else:
+            logger.info(
+                "no failure signature (no ERROR/FATAL lines): batch_id=%s case_id=%s",
+                event.batch_id,
+                event.case_id,
+            )
+
+        correlated = LogCorrelatedEvent(
+            batch_id=event.batch_id,
+            case_id=event.case_id,
+            tenant_id=event.tenant_id,
+            signatures=signatures,
+        )
+
+        producer = KafkaProducerClient(settings)
+        await producer.start()
+        try:
             await producer.publish(
-                KafkaTopics.FAILURE_SIGNATURE_DETECTED,
-                FailureSignatureDetectedEvent(
-                    case_id=event.case_id,
-                    tenant_id=event.tenant_id,
-                    signature=signature,
-                ),
+                KafkaTopics.LOG_CORRELATED,
+                correlated,
                 key=event.tenant_id,
             )
-    finally:
-        await producer.stop()
+            logger.info(
+                "published log.correlated: batch_id=%s case_id=%s signatures=%d",
+                event.batch_id,
+                event.case_id,
+                len(signatures),
+            )
+            if signature:
+                await producer.publish(
+                    KafkaTopics.FAILURE_SIGNATURE_DETECTED,
+                    FailureSignatureDetectedEvent(
+                        case_id=event.case_id,
+                        tenant_id=event.tenant_id,
+                        signature=signature,
+                    ),
+                    key=event.tenant_id,
+                )
+                logger.info(
+                    "published failure.signature.detected: case_id=%s hash=%s",
+                    event.case_id,
+                    signature.signature_hash,
+                )
+        finally:
+            await producer.stop()
 
-    async with httpx.AsyncClient() as http:
-        await http.patch(
-            f"{settings.case_management_url}/api/v1/cases/{event.case_id}/status",
-            params={"status": "analyzing"},
-            headers={"X-Tenant-ID": event.tenant_id},
+        async with httpx.AsyncClient() as http:
+            resp = await http.patch(
+                f"{settings.case_management_url}/api/v1/cases/{event.case_id}/status",
+                params={"status": "analyzing"},
+                headers={"X-Tenant-ID": event.tenant_id},
+            )
+            resp.raise_for_status()
+        logger.info(
+            "case status -> analyzing: case_id=%s tenant_id=%s batch_id=%s",
+            event.case_id,
+            event.tenant_id,
+            event.batch_id,
         )
+    except Exception:
+        logger.exception(
+            "correlation failed: batch_id=%s case_id=%s tenant_id=%s",
+            event.batch_id,
+            event.case_id,
+            event.tenant_id,
+        )
+        raise
 
 
 async def main() -> None:
+    logger.info(
+        "correlation-worker starting: topic=%s group=correlation-worker kafka=%s opensearch=%s",
+        KafkaTopics.LOG_BATCH_PARSED,
+        settings.kafka_bootstrap_servers,
+        settings.opensearch_url,
+    )
     worker = KafkaConsumerWorker(
         settings,
         KafkaTopics.LOG_BATCH_PARSED,
@@ -148,4 +215,5 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     asyncio.run(main())

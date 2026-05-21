@@ -1,4 +1,5 @@
 import hashlib
+import os
 from typing import Optional
 
 import boto3
@@ -11,6 +12,9 @@ def get_s3_client(settings: Settings) -> BaseClient:
     kwargs = {"region_name": settings.aws_region}
     if settings.aws_endpoint_url:
         kwargs["endpoint_url"] = settings.aws_endpoint_url
+        # LocalStack accepts any credentials; boto3 still requires them to be set.
+        kwargs["aws_access_key_id"] = os.environ.get("AWS_ACCESS_KEY_ID", "test")
+        kwargs["aws_secret_access_key"] = os.environ.get("AWS_SECRET_ACCESS_KEY", "test")
     return boto3.client("s3", **kwargs)
 
 

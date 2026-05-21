@@ -14,6 +14,7 @@ alwaysApply: true
 | Code change affecting design (API contract, data model, client/server boundary, security posture, ingestion pipeline, ITSM model, version policy, KB structure) | Update `presentations/system-design.html` **and** the relevant `docs/architecture/*.md` |
 | Edit to a `docs/architecture/*.md` ADR, or to `PLAN.md` status that crosses a design boundary | Update `presentations/system-design.html` to match |
 | Edit to `presentations/system-design.html` content (not styling) | Verify the matching `docs/architecture/*.md` and `PLAN.md` row reflect the same claim |
+| ITSM, Jira, “is it fixed?”, analyst vs end-user notification | **Single source:** [07-itsm-connectors.md § Repository POC](../docs/architecture/07-itsm-connectors.md#repository-poc--who-sees-what-canonical) — update there first; link from deck / `interview-answer.md` / `20-textbook-narrative.md` instead of duplicating tables |
 
 ## What counts as "affecting design"
 

@@ -37,6 +37,7 @@ add_custom_command(
 
 if(PORTAL_BUILD_TESTS)
   add_executable(insights_desktop_tests tests/test_insights_main.cpp)
+  target_include_directories(insights_desktop_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(insights_desktop_tests PRIVATE log_collector_lib GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(insights_desktop_tests)

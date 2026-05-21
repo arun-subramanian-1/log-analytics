@@ -68,7 +68,12 @@ export default function DashboardPage() {
 
       <div className="card">
         <div className="card-header">
-          <h2 className="card-title">Fleet ({devices.length} devices)</h2>
+          <h2 className="card-title">
+            Fleet ({devices.length} {devices.length === 1 ? "device" : "devices"}){" "}
+            <Link to="/devices" className="card-subtitle" style={{ fontWeight: 400, marginLeft: "0.5rem" }}>
+              Events &amp; devices →
+            </Link>
+          </h2>
         </div>
         {devices.length === 0 ? (
           <p className="card-subtitle">No agents registered yet.</p>

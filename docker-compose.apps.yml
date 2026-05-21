@@ -95,10 +95,13 @@ services:
       PORTAL_UVICORN_PORT: "8001"
       PORTAL_UVICORN_APP: app.main:app
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_URL: redis://redis:6379/0
       AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
       CASE_MANAGEMENT_URL: http://case-management:8002
       CONNECTOR_HUB_URL: http://connector-hub:8007
-    depends_on: [kafka, localstack, case-management, connector-hub]
+    depends_on: [kafka, redis, localstack, case-management, connector-hub]
 
   connector-hub:
     <<: *app-logging
@@ -223,6 +226,8 @@ services:
       PORTAL_WORKER_MODULE: app.worker
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
     depends_on: [kafka, localstack]
 
   correlation-worker:

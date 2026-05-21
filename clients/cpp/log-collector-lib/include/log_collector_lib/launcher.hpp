@@ -44,9 +44,15 @@ SpawnResult default_spawn(const std::string& collector_bin, const std::string& t
 /** Install spawn hook (nullptr restores default). For unit tests only. */
 void set_spawn_hook(SpawnHook hook);
 
+/** Append an in-memory app log line (Lane A). Included in the next REPORT_* upload. */
+void log_app_info(const char* module, const std::string& message);
+
+/** Clear buffered app log lines (tests). */
+void clear_app_log_buffer();
+
 /**
  * Write trigger file and spawn log-collector. Returns immediately.
- * Lightweight product-facing library — may grow beyond spawn-only over time.
+ * Only Warning / Error / Fatal — not Info (use log_app_info).
  */
 void dispatch(Severity severity, const std::string& error_id, const char* file, int line,
               const char* func, const std::string& message);

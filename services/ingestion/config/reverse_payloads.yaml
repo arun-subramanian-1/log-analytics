@@ -7,3 +7,10 @@
     product: "enterprise-workspace"
     error_id: "AUTH_TIMEOUT.LOGIN.V1"
   manifest_id: "auth-timeout-v1"
+# User-reported issues — no exception fired in the app. Server unconditionally
+# requests a scoped diagnostic bundle so cases get logs even when Lane B has
+# no stack to attach.
+- match:
+    product: "*"
+    error_id: "user.reported.*"
+  manifest_id: "user-report-diagnostics-v1"
